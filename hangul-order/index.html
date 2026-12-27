@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>차례차례 한글</title>
+<meta name="claude:search" content="한글 낱자, 글자, 낱말을 쓰는 순서대로 익히는 어린이 웹앱. 학년, 반, 번호, 이름으로 들어가 학습하기, 게임하기, 학습 기록 중에서 고른다. 연회색 글자를 따라 쓰면 획의 순서와 방향을 바로 확인해 준다. 게임은 괴물 물리치기, 풍선 터뜨리기, 개구리 징검다리, 누가 맞게 썼을까, 무엇을 쓰고 있을까 다섯 가지다. 노란 바탕의 한글 획순 연습, 따라 쓰기 게임.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app"></main>
+<div id="live" class="sr" aria-live="polite"></div>
+<dialog id="settings" aria-labelledby="set-title">
+  <h2 id="set-title">설정</h2>
+  <fieldset><legend>채점 정도</legend>
+    <label><input type="radio" name="level" value="easy"> 너그럽게</label>
+    <label><input type="radio" name="level" value="normal"> 보통</label>
+    <label><input type="radio" name="level" value="strict"> 꼼꼼하게</label>
+  </fieldset>
+  <fieldset><legend>게임에서 적의 빠르기</legend>
+    <label><input type="radio" name="speed" value="off"> 틀릴 때만 움직임</label>
+    <label><input type="radio" name="speed" value="slow"> 천천히</label>
+    <label><input type="radio" name="speed" value="normal"> 보통</label>
+    <label><input type="radio" name="speed" value="fast"> 빠르게</label>
+  </fieldset>
+  <fieldset><legend>소리</legend>
+    <label><input type="checkbox" id="opt-voice"> 글자와 도움말 읽어 주기</label>
+    <label><input type="checkbox" id="opt-sound"> 효과음</label>
+  </fieldset>
+  <fieldset><legend>이 기기에 저장된 기록</legend>
+    <button type="button" id="wipe" class="plain">기록 지우기</button>
+  </fieldset>
+  <button type="button" id="set-close" class="main">닫기</button>
+</dialog>
+<dialog id="card-dlg" aria-labelledby="card-title">
+  <h2 id="card-title">학습 기록 이미지</h2>
+  <img alt="학습 기록을 담은 그림">
+  <label><input type="checkbox" id="card-name" checked> 학년, 반, 번호, 이름 넣기</label>
+  <p class="note" role="status"></p>
+  <div class="row"><button type="button" id="card-save" class="main">저장하기</button><button type="button" id="card-share" class="main">공유하기</button><button type="button" id="card-close" class="plain">닫기</button></div>
+</dialog>
+<script src="strokes.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
