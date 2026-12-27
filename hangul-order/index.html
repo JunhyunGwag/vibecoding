@@ -34,9 +34,15 @@
   </fieldset>
   <button type="button" id="set-close" class="main">닫기</button>
 </dialog>
+<dialog id="card-dlg" aria-labelledby="card-title">
+  <h2 id="card-title">학습 기록 이미지</h2>
+  <img alt="학습 기록을 담은 그림">
+  <label><input type="checkbox" id="card-name" checked> 학년, 반, 번호, 이름 넣기</label>
+  <p class="note" role="status"></p>
+  <div class="row"><button type="button" id="card-save" class="main">저장하기</button><button type="button" id="card-share" class="main">공유하기</button><button type="button" id="card-close" class="plain">닫기</button></div>
+</dialog>
 <script src="strokes.js"></script>
 <script src="data.js"></script>
-<script src="sheet.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

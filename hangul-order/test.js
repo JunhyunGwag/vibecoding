@@ -48,32 +48,3 @@ assert(tally['거꾸로 쓴 획'] > .97);
 assert(tally['이어 쓴 획'] > .97);
 assert(tally['꺾는 획을 끊어 쓴 것'] > .97);
 console.log('통과');
-
-// 시트 코드: 구글 서비스를 흉내 내어 저장과 교사용 요청을 확인한다.
-{
-  const Sheet = require('./sheet.js'), vm = require('vm');
-  const tabs = {}, cache = {};
-  const tab = () => { const rows = []; return { rows, appendRow: r => rows.push(r), setFrozenRows() {}, getLastRow: () => rows.length, getDataRange: () => ({ getValues: () => rows }),
-    getRange: (r, c, h, w) => ({ getValues: () => rows.slice(r - 1, r - 1 + h).map(x => x.slice(c - 1, c - 1 + w)), setValues: v => { assert.equal(v[0].length, w); v.forEach((x, i) => { rows[r - 1 + i] = x; }); } }) }; };
-  const book = { getSheetByName: n => tabs[n] || null, insertSheet: n => (tabs[n] = tab()) };
-  const world = vm.createContext({ SpreadsheetApp: { getActiveSpreadsheet: () => book }, LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; } }) },
-    ContentService: { MimeType: {}, createTextOutput: t => ({ t, setMimeType() { return this; } }) } });
-  const pw = '비밀"\\$&`1';
-  vm.runInContext(Sheet.code(pw), world);
-  const post = q => { world.e = { postData: { contents: JSON.stringify(q) } }; return JSON.parse(vm.runInContext('doPost(e).t', world)); };
-  const row = (id, more) => ({ id, at: Date.now(), grade: 2, cls: 1, num: 5, kind: '학습', stage: '낱자', item: 'ㄱ', missed: 1, why: { order: 1 }, ...more });
-  assert.equal(post({ action: 'add', rows: [row('a'), row('b', { item: '=1+1' }), row('c', { kind: '게임 결과', item: '괴물 물리치기', stars: 2, score: 300 })] }).added, 3);
-  assert.equal(post({ action: 'add', rows: [row('a')] }).added, 0);
-  assert.equal(tabs['기록'].rows[2][6], "'=1+1");
-  tabs['명단'].rows.push([2, 1, 5, '별이']);
-  assert.deepEqual(post({ action: 'report', password: 'x' }), { ok: false, error: 'password' });
-  const [s] = post({ action: 'report', password: pw }).students;
-  assert.deepEqual([s.name, s.wrote, s.games, s.won, s.why.order, s.words['ㄱ']], ['별이', 2, 1, 1, 3, [1, 1]]);
-  for (let i = 0; i < 10; i++) post({ action: 'report', password: 'x' });
-  assert.equal(post({ action: 'report', password: pw }).error, 'locked');
-  assert.equal(Sheet.idOf('https://script.google.com/macros/s/AKfycbx_123456789012345/exec'), 'AKfycbx_123456789012345');
-  assert.equal(Sheet.idOf('https://script.google.com/a/macros/sen.go.kr/s/AKfycbx_123456789012345/exec'), 'AKfycbx_123456789012345');
-  assert.equal(Sheet.idOf('https://example.com/s/AKfycbx_123456789012345/exec'), null);
-  console.log('시트 코드 통과');
-}

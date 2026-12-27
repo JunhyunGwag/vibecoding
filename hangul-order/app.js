@@ -26,19 +26,14 @@ function enter(who) {
   me = store.students[id]; save(); write(session, SEAT, id);
 }
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-/* 지금 쓰는 글자에서 틀린 까닭. 시트로 보낼 때 함께 담는다. */
-let tally = {};
-const takeTally = () => { const t = tally; tally = {}; return t; };
-function record(word, missed, wrote = true, kind = '학습') {
+function record(word, missed, wrote = true) {
   if (wrote) {
-    const c = COURSES.find(k => k.sets.some(s => s.items.includes(word)));
-    Sheet.add(me, { kind, stage: c ? c.name : '', item: word, missed, why: takeTally() });
     me.done[word] = 1;
     if (missed) me.miss[word] = (me.miss[word] || 0) + missed; else delete me.miss[word];
   }
   me.days[today()] = (me.days[today()] || 0) + 1; save();
 }
-const slip = type => { tally[type] = (tally[type] || 0) + 1; me.why[type] = (me.why[type] || 0) + 1; save(); };
+const slip = type => { me.why[type] = (me.why[type] || 0) + 1; save(); };
 const weak = () => Object.entries(me.miss).filter(e => e[1] >= 2).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e[0]);
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -201,7 +196,7 @@ function makeBoard(host, ch, opt) {
 // ---------- 화면 ----------
 let board = null, timer = 0, turn = 0;
 const later = (f, ms) => { timer = setTimeout(f, ms); };
-function leave() { clearTimeout(timer); tally = {}; turn++; board?.stop(); board = null; window.speechSynthesis?.cancel?.(); document.body.className = ''; scrollTo(0, 0); }
+function leave() { clearTimeout(timer); turn++; board?.stop(); board = null; window.speechSynthesis?.cancel?.(); document.body.className = ''; scrollTo(0, 0); }
 const on = (sel, f) => app.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => f(el)));
 function tell(text, bad, aloud = true) {
   const el = app.querySelector('.say'); el.textContent = text; el.classList.toggle('bad', !!bad); live.textContent = text;
@@ -216,8 +211,8 @@ function login() {
       <div class="seat"><label><input id="grade" inputmode="numeric" maxlength="1" required>학년</label><label><input id="cls" inputmode="numeric" maxlength="2" required>반</label><label><input id="num" inputmode="numeric" maxlength="2" required>번</label></div>
       <label class="name">이름<input id="who" maxlength="10" required></label>
       <p class="note" role="alert"></p>
-      <div class="row"><button class="main big">들어가기</button><button type="button" class="plain" id="open-set">설정</button></div></form>${heroArt()}</div><button class="plain teacher-in" id="teacher">교사용</button>`;
-  on('#open-set', openSettings); on('#teacher', () => Sheet.id() ? teacherDoor() : teacherSetup());
+      <div class="row"><button class="main big">들어가기</button><button type="button" class="plain" id="open-set">설정</button></div></form>${heroArt()}</div>`;
+  on('#open-set', openSettings);
   const form = app.querySelector('form'), val = id => form.querySelector('#' + id).value.trim();
   let asked = '';
   form.addEventListener('submit', e => {
@@ -268,13 +263,72 @@ const WHY = { order: '순서가 바뀌었어요', direction: '방향이 반대�
 function log() {
   leave();
   const again = weak(), why = Object.entries(me.why).sort((a, b) => b[1] - a[1]).slice(0, 3), days = Object.entries(me.days).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 5);
-  app.innerHTML = `<div class="wrap page">${bar('학습 기록')}<div class="log">
+  app.innerHTML = `<div class="wrap page">${bar('학습 기록').replace('</div>', '<button class="main" id="card">이미지로 저장·공유</button></div>')}<div class="log">
     <section><h2>완성한 글자</h2>${COURSES.map(c => { const all = c.sets.flatMap(s => s.items), n = finished(all); return `<div class="meter"><span>${c.name}</span><i><u style="width:${n / all.length * 100}%"></u></i><span>${n}/${all.length}</span></div>`; }).join('')}<p>이긴 게임: <b>${me.games || 0}판</b>, 물리친 먹물 괴물: <b>${me.beaten}마리</b></p></section>
     <section><h2>다시 써 볼 글자</h2>${again.length ? `<p class="again">${again.join(' ')}</p><button class="main" id="retry">다시 써 보기</button>` : '<p>아직 없어요.</p>'}</section>
     <section><h2>자주 틀린 까닭</h2>${why.length ? why.map(([t, n]) => `<p class="line"><span>${WHY[t] || ''}</span><b>${n}번</b></p>`).join('') : '<p>아직 없어요.</p>'}</section>
     <section><h2>공부한 날</h2>${days.length ? days.map(([d, n]) => `<p class="line"><span>${+d.slice(5, 7)}월 ${+d.slice(8)}일</span><b>${n}번 썼어요</b></p>`).join('') : '<p>오늘 처음 시작해요.</p>'}</section></div></div>`;
-  on('#back', menu); on('#retry', () => learn({ id: 'again', name: '다시 써 볼 글자', items: again }));
+  on('#back', menu); on('#card', openCard); on('#retry', () => learn({ id: 'again', name: '다시 써 볼 글자', items: again }));
 }
+
+// ---------- 학습 기록 이미지 ----------
+async function drawCard(named) {
+  const W = 1080, H = 1440, cv = document.createElement('canvas'), x = cv.getContext('2d');
+  cv.width = W; cv.height = H;
+  const who = named ? `${me.grade}학년 ${me.cls}반 ${me.num}번 ${me.name}` : '', d = new Date(), date = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+  const again = weak(), why = Object.entries(me.why).filter(e => WHY[e[0]]).sort((a, b) => b[1] - a[1]).slice(0, 3), days = Object.keys(me.days).length;
+  const all = '차례차례 한글 학습 기록 완성한 글자 낱자 글자 낱말 이긴 게임 물리친 괴물 공부한 날 다시 써 볼 글자 자주 틀린 까닭 아직 없어요 번 판 마리 일 년 월 0123456789/' + who + again.join('') + Object.values(WHY).join('');
+  try { await Promise.race([Promise.all([document.fonts.load('40px Jua', all), document.fonts.load('30px "Gowun Dodum"', all)]), new Promise(r => setTimeout(r, 3000))]); } catch {}
+  const text = (t, px, tx, ty, { colour = '#20264f', body = false, align = 'left', max } = {}) => {
+    x.font = `${px}px ${body ? '"Gowun Dodum"' : 'Jua'},"Apple SD Gothic Neo","Malgun Gothic",sans-serif`; x.fillStyle = colour; x.textAlign = align; x.fillText(t, tx, ty, max);
+  };
+  const box = (bx, by, w, h, c, rad = 36) => { x.fillStyle = c; x.beginPath(); x.roundRect(bx, by, w, h, rad); x.fill(); };
+  x.fillStyle = '#ffc92e'; x.fillRect(0, 0, W, H);
+  text('차례차례 한글', 76, 60, 130); text(date, 32, W - 60, 124, { align: 'right', body: true });
+  text(who || '학습 기록', 44, 60, 200, { max: W - 120 });
+  box(60, 240, W - 120, 380, '#fffdf6'); text('완성한 글자', 42, 100, 310);
+  COURSES.forEach((c, i) => {
+    const items = c.sets.flatMap(s => s.items), n = finished(items), y = 350 + i * 84;
+    text(c.name, 36, 100, y + 38); box(210, y, 620, 52, '#fff0bd', 26);
+    if (n) box(210, y, Math.max(52, 620 * n / items.length), 52, '#20264f', 26);
+    text(`${n}/${items.length}`, 36, W - 100, y + 38, { align: 'right' });
+  });
+  [['이긴 게임', `${me.games || 0}판`], ['물리친 괴물', `${me.beaten || 0}마리`], ['공부한 날', `${days}일`]].forEach(([k, v], i) => {
+    const w = 304, bx = 60 + i * (w + 24); box(bx, 650, w, 180, '#20264f'); text(v, 60, bx + w / 2, 738, { colour: '#ffc92e', align: 'center', max: w - 30 }); text(k, 32, bx + w / 2, 796, { colour: '#fff', align: 'center' });
+  });
+  box(60, 860, W - 120, 210, '#fffdf6'); text('다시 써 볼 글자', 42, 100, 930);
+  again.length ? text(again.join('  '), 64, 100, 1030, { max: W - 200 }) : text('아직 없어요.', 34, 100, 1010, { body: true });
+  box(60, 1100, W - 120, 280, '#fffdf6'); text('자주 틀린 까닭', 42, 100, 1170);
+  why.length ? why.forEach(([t, n], i) => { text(WHY[t], 34, 100, 1232 + i * 54, { body: true }); text(`${n}번`, 34, W - 100, 1232 + i * 54, { align: 'right' }); }) : text('아직 없어요.', 34, 100, 1240, { body: true });
+  return cv;
+}
+const cardDlg = document.getElementById('card-dlg');
+let cardFile = null;
+async function openCard() {
+  const note = cardDlg.querySelector('.note'), img = cardDlg.querySelector('img'), named = cardDlg.querySelector('#card-name').checked;
+  note.textContent = '';
+  if (!cardDlg.open) { cardFile = null; img.removeAttribute('src'); cardDlg.showModal(); }
+  const cv = await drawCard(named), blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  if (named !== cardDlg.querySelector('#card-name').checked) return;
+  cardFile = new File([blob], `차례차례-한글-기록-${today()}.png`, { type: 'image/png' }); img.src = cv.toDataURL('image/png');
+}
+cardDlg.querySelector('#card-name').addEventListener('change', openCard);
+cardDlg.querySelector('#card-close').addEventListener('click', () => cardDlg.close());
+cardDlg.querySelector('#card-save').addEventListener('click', () => {
+  if (!cardFile) return;
+  // 내려받은 파일로 열면 blob 주소는 파일 이름이 사라져서 data 주소를 쓴다.
+  const a = document.createElement('a'); a.href = cardDlg.querySelector('img').src; a.download = cardFile.name; a.click();
+  cardDlg.querySelector('.note').textContent = '저장되지 않으면 그림을 길게 누르거나 오른쪽 단추로 눌러 저장해요.';
+});
+cardDlg.querySelector('#card-share').addEventListener('click', async () => {
+  if (!cardFile) return;
+  const note = cardDlg.querySelector('.note');
+  if (navigator.canShare?.({ files: [cardFile] })) {
+    try { await navigator.share({ files: [cardFile] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': cardFile })]); note.textContent = '그림을 복사했어요. 메신저에 붙여 넣어 보내요.'; }
+  catch { note.textContent = '이 기기에서는 바로 공유할 수 없어요. 그림을 저장한 뒤 보내요.'; }
+});
 
 const STEPS = ['보기', '따라 쓰기', '혼자 쓰기'];
 function learn(set, i = 0, step = 0) {
@@ -490,7 +544,7 @@ function play(type, course) {
   me.lv = me.lv || {}; me.best = me.best || {};
   const ladder = LADDER[course.id].map(id => course.sets.find(s => s.id === id));
   let lv = Math.min(me.lv[course.id] || 0, ladder.length - 1), streak = 0;
-  let hearts = 3, score = 0, combo = 0, clean = 0, missed = 0, hurtNow = false, word = '', allMissed = 0;
+  let hearts = 3, score = 0, combo = 0, clean = 0, missed = 0, hurtNow = false, word = '';
   let t = 0, sec = 0, freeze = 0, last = 0, pulse = 0;
   app.innerHTML = `<div class="wrap"><div class="bar"><button class="plain" id="back">뒤로</button><h1></h1><div class="hud"><span class="hearts"></span><b class="score"></b></div></div>
     <div class="work t-${type}"><div class="side"><div class="stage"></div><div class="cells"></div><p class="say"></p></div><div class="board-box"></div></div><div class="banner" aria-hidden="true"></div></div>`;
@@ -554,7 +608,7 @@ function play(type, course) {
       g.over = true; g.chasing = false; score += 50; hud();
       if (missed) stumbled.add(word); else clean++;
       el('.chaser')?.classList.add('flee'); el('.arena')?.classList.remove('danger');
-      allMissed += missed; record(word, missed, game.writes, '게임 쓰기'); cheer(); adjust(!missed && !hurtNow);
+      record(word, missed, game.writes); cheer(); adjust(!missed && !hurtNow);
       tell(game.cheer, false, false); speak(soundName(word)); g.at++;
       if (type === 'monster') document.body.className = 'game ' + game.sky(g.at);
       g.later(() => g.at < ROUNDS ? next() : finish(true), 1600);
@@ -602,8 +656,7 @@ function play(type, course) {
   function finish(won) {
     const key = `${type}-${course.id}`, old = me.best[key], got = won ? hearts : 0, record = !old || score > old.score;
     me.best[key] = { stars: Math.max(got, old?.stars || 0), score: Math.max(score, old?.score || 0) };
-    if (won) me.games = (me.games || 0) + 1; else allMissed += missed;
-    Sheet.add(me, { kind: '게임 결과', stage: course.name, item: game.name, missed: allMissed, why: takeTally(), score, stars: got });
+    if (won) me.games = (me.games || 0) + 1;
     save(); leave();
     const again = [...stumbled];
     app.innerHTML = `<div class="wrap end"><h1>${won ? `${game.name} 성공!` : '아쉬워요, 다시 도전!'}</h1><div class="trophy">${game.icon()}</div>
@@ -616,108 +669,6 @@ function play(type, course) {
     speak(won ? '성공! 참 잘했어요!' : '아쉬워요. 다시 도전해 봐요!');
   }
   next(); requestAnimationFrame(tick);
-}
-
-// ---------- 교사용 ----------
-const HOME = 'https://junhyungwag.github.io/vibecoding/hangul-order/';
-/* 내려받은 파일로 열었을 때는 그 파일의 주소를 쓴다. */
-const studentLink = () => (location.protocol === 'file:' || location.hostname.endsWith('github.io') ? location.href.split('#')[0] : HOME) + '#sheet=' + Sheet.id();
-const TROUBLE = {
-  password: '비밀번호가 맞지 않아요.', locked: '비밀번호를 여러 번 틀려 10분 동안 잠겼어요.',
-  server: '시트에서 오류가 났어요. 붙여 넣은 코드와 배포 설정을 확인해 주세요.',
-  net: '시트에 연결하지 못했어요. 인터넷과 배포 설정(액세스 권한: 모든 사용자)을 확인해 주세요. claude.ai 미리보기에서는 연결되지 않아요.'
-};
-async function report(password, since, to) {
-  let a; try { a = await Sheet.call({ action: 'report', password, since }, to); } catch { a = { error: 'net' }; }
-  return a.ok ? a : { trouble: TROUBLE[a.error] || TROUBLE.server };
-}
-async function copy(text, button) {
-  const before = button.textContent;
-  try { await navigator.clipboard.writeText(text); button.textContent = '복사했어요'; }
-  catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); button.textContent = document.execCommand('copy') ? '복사했어요' : '복사하지 못했어요'; t.remove(); }
-  setTimeout(() => { button.textContent = before; }, 1800);
-}
-
-function teacherDoor() {
-  leave();
-  app.innerHTML = `<div class="wrap page">${bar('교사용')}<form class="door"><label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="current-password" required><p class="note" role="alert"></p>
-    <div class="row"><button class="main">들어가기</button><button type="button" class="plain" id="redo">시트 다시 연결하기</button></div></form></div>`;
-  on('#back', login); on('#redo', teacherSetup);
-  const form = app.querySelector('form'), my = turn; form.querySelector('#pw').focus();
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    const pw = form.querySelector('#pw').value, go = form.querySelector('.main'), note = form.querySelector('.note');
-    go.disabled = true; note.textContent = '확인하고 있어요.';
-    const a = await report(pw, 0); if (my !== turn) return;
-    go.disabled = false; if (a.trouble) { note.textContent = a.trouble; return; }
-    teacherRoom(a.students, pw);
-  });
-}
-
-function teacherSetup() {
-  leave();
-  app.innerHTML = `<div class="wrap page">${bar('교사용: 구글 시트 연결')}<div class="setup"><p>처음 한 번만 연결하면 학생 기록이 선생님의 구글 시트에 쌓입니다.</p><ol>
-    <li><b>새 시트 열기</b><p><a href="https://sheets.new" target="_blank" rel="noopener">새 구글 시트</a>를 만들고, 메뉴에서 확장 프로그램, Apps Script를 차례로 누릅니다.</p></li>
-    <li><b>비밀번호 정하고 코드 붙여 넣기</b><p>교사용 화면에 들어올 비밀번호를 여섯 자 이상으로 정합니다. 코드를 복사해서 Apps Script에 있던 내용을 모두 지우고 붙여 넣은 뒤 저장합니다.</p><div class="row"><input id="new-pw" type="text" minlength="6" maxlength="40" autocomplete="off" aria-label="새 비밀번호" placeholder="새 비밀번호"><button class="main" id="copy-code">코드 복사</button></div></li>
-    <li><b>웹 앱으로 배포하기</b><p>배포, 새 배포, 유형 선택(톱니바퀴), 웹 앱을 차례로 누릅니다. 실행 사용자는 ‘나’, 액세스 권한은 ‘모든 사용자’로 고르고 배포합니다. ‘Google 계정이 있는 모든 사용자’가 아닙니다. 권한 승인 창이 나오면 선생님 계정으로 허용합니다. ‘확인되지 않은 앱’이라는 경고가 나오면 고급을 누르고 이동을 누릅니다.</p></li>
-    <li><b>주소 붙여 넣기</b><p>배포한 뒤 나오는 웹 앱 URL을 붙여 넣습니다. 주소는 /exec로 끝납니다.</p><div class="row"><input id="url" type="url" autocomplete="off" aria-label="웹 앱 URL" placeholder="https://script.google.com/macros/s/.../exec"><button class="main" id="link">연결하기</button></div></li></ol>
-    <p class="note" role="alert"></p><div class="row"><button class="plain" id="sample">예시 화면 보기</button></div></div></div>`;
-  const pw = app.querySelector('#new-pw'), note = app.querySelector('.note'), my = turn;
-  const okay = () => { if (pw.value.length >= 6) return true; note.textContent = '비밀번호를 여섯 자 이상 써 주세요.'; pw.focus(); return false; };
-  on('#back', login); on('#sample', () => teacherRoom(sampleClass(), null));
-  on('#copy-code', el => { if (okay()) { note.textContent = ''; copy(Sheet.code(pw.value), el); } });
-  on('#link', async el => {
-    const id = Sheet.idOf(app.querySelector('#url').value);
-    if (!id) { note.textContent = '웹 앱 URL이 아니에요. /exec로 끝나는 주소를 붙여 넣어 주세요.'; return; }
-    if (!okay()) return;
-    el.disabled = true; note.textContent = '연결하고 있어요.';
-    const a = await report(pw.value, 0, id); if (my !== turn) return;
-    el.disabled = false; if (a.trouble) { note.textContent = a.trouble; return; }
-    Sheet.connect(id); teacherRoom(a.students, pw.value);
-  });
-}
-
-function sampleClass() {
-  const all = COURSES.map(c => c.sets.flatMap(s => s.items));
-  return [[1, '가온', 30, { order: 9, start: 2 }], [2, '나래', 74, { direction: 3 }], [3, '다솜', 12, { order: 14, merge: 5 }], [4, '라온', 51, { shape: 4, order: 2 }], [5, '마루', 40, { split: 6 }]].map(([num, name, n, why], i) => {
-    const words = {}; all.flat().slice(0, n).forEach((w, k) => { words[w] = [1 + k % 2, (k * 7 + i * 3) % 5 === 0 ? 2 + (k + i) % 3 : 0]; });
-    return { grade: 1, cls: 1, num, name, last: Date.now() - i * 5e7, wrote: Math.round(n * 1.5), games: 6 - i, won: 4 - Math.min(i, 3), words, why };
-  });
-}
-
-function teacherRoom(students, password, since = 0) {
-  leave();
-  const RANGE = [['오늘', () => new Date().setHours(0, 0, 0, 0)], ['최근 7일', () => new Date().setHours(0, 0, 0, 0) - 6 * 864e5], ['전체', () => 0]];
-  const my = turn, sample = password === null, classes = [...new Set(students.map(s => `${s.grade}-${s.cls}`))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
-  let range = since ? (since === RANGE[0][1]() ? 0 : 1) : 2, room = '';
-  app.innerHTML = `<div class="wrap page">${bar(sample ? '교사용: 예시 화면' : '교사용', sample ? '뒤로' : '나가기')}
-    ${sample ? '<p class="tip">지어낸 학생으로 보여 주는 예시입니다.</p>' : ''}
-    <div class="tools"><div class="steps">${RANGE.map((x, i) => `<button data-r="${i}" aria-pressed="${i === range}" ${sample ? 'disabled' : ''}>${x[0]}</button>`).join('')}</div>
-      <label>반<select id="room"><option value="">모두</option>${classes.map(c => `<option value="${esc(c)}">${esc(c.replace('-', '학년 '))}반</option>`).join('')}</select></label>
-      ${sample ? '' : '<button class="main" id="share">학생용 주소 복사</button>'}</div>
-    <div id="table"></div></div>`;
-  on('#back', sample ? teacherSetup : login); on('#share', el => copy(studentLink(), el));
-  on('[data-r]', async el => {
-    const from = RANGE[el.dataset.r][1](); el.textContent = '불러오는 중';
-    const a = await report(password, from); if (my !== turn) return;
-    if (a.trouble) { app.querySelector('#table').innerHTML = `<p class="tip">${a.trouble}</p>`; return; }
-    teacherRoom(a.students, password, from);
-  });
-  const pick = app.querySelector('#room'); pick.addEventListener('change', () => { room = pick.value; draw(); });
-  const when = ms => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  function draw() {
-    const list = students.filter(s => !room || `${s.grade}-${s.cls}` === room).sort((a, b) => a.grade - b.grade || a.cls - b.cls || a.num - b.num), box = app.querySelector('#table');
-    if (!list.length) { box.innerHTML = '<p class="tip">이 기간에 쌓인 기록이 없어요. 학생 기기는 ‘학생용 주소’로 한 번 열어야 이 시트에 연결됩니다.</p>'; return; }
-    const sum = {}; list.forEach(s => Object.entries(s.words).forEach(([w, [, m]]) => { if (m) { sum[w] = sum[w] || [0, 0]; sum[w][0] += m; sum[w][1]++; } }));
-    const top = Object.entries(sum).sort((a, b) => b[1][0] - a[1][0]).slice(0, 8);
-    const done = (s, c) => { const all = c.sets.flatMap(k => k.items); return `${all.filter(w => s.words[w]).length}/${all.length}`; };
-    box.innerHTML = `<section class="card"><h2>많이 틀린 글자</h2><p class="hard">${top.length ? top.map(([w, [m, n]]) => `<span><b>${esc(w)}</b>${m}번, ${n}명</span>`).join('') : '틀린 기록이 없어요.'}</p></section>
-      <section class="card scroll"><table><thead><tr><th>학생</th>${COURSES.map(c => `<th>${c.name}</th>`).join('')}<th>쓴 횟수</th><th>게임 성공</th><th>자주 틀린 까닭</th><th>많이 틀린 글자</th><th>마지막 기록</th></tr></thead><tbody>${list.map(s => {
-        const why = Object.entries(s.why).sort((a, b) => b[1] - a[1])[0], hard = Object.entries(s.words).filter(e => e[1][1]).sort((a, b) => b[1][1] - a[1][1]).slice(0, 4).map(e => e[0]);
-        return `<tr><th>${room ? '' : `${esc(s.grade)}-${esc(s.cls)} `}${esc(s.num)}번 ${esc(s.name)}</th>${COURSES.map(c => `<td>${done(s, c)}</td>`).join('')}<td>${esc(s.wrote)}</td><td>${esc(s.won)}/${esc(s.games)}</td><td>${why ? `${WHY[why[0]] || ''} (${esc(why[1])})` : ''}</td><td class="jua">${esc(hard.join(' '))}</td><td>${when(s.last)}</td></tr>`; }).join('')}</tbody></table></section>
-      <p class="tip">학생 이름은 시트로 보내지 않습니다. 시트의 ‘명단’ 탭에 학년, 반, 번호, 이름을 적으면 이 표에 이름이 나옵니다.</p>`;
-  }
-  draw();
 }
 
 // ---------- 설정 ----------
@@ -740,7 +691,8 @@ wipe.addEventListener('click', () => {
 });
 document.getElementById('set-close').addEventListener('click', () => dlg.close());
 
-Sheet.start();
+// 예전 판의 시트 연결 정보는 지운다.
+['charye.sheet', 'charye.queue'].forEach(k => write(local, k, null));
 me = store.students[read(session, SEAT)] || null;
 me ? menu() : login();
 }
