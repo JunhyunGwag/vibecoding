@@ -620,7 +620,8 @@ function play(type, course) {
 
 // ---------- 교사용 ----------
 const HOME = 'https://junhyungwag.github.io/vibecoding/hangul-order/';
-const studentLink = () => (/^https?:$/.test(location.protocol) && location.hostname.endsWith('github.io') ? location.origin + location.pathname : HOME) + '#sheet=' + Sheet.id();
+/* 내려받은 파일로 열었을 때는 그 파일의 주소를 쓴다. */
+const studentLink = () => (location.protocol === 'file:' || location.hostname.endsWith('github.io') ? location.href.split('#')[0] : HOME) + '#sheet=' + Sheet.id();
 const TROUBLE = {
   password: '비밀번호가 맞지 않아요.', locked: '비밀번호를 여러 번 틀려 10분 동안 잠겼어요.',
   server: '시트에서 오류가 났어요. 붙여 넣은 코드와 배포 설정을 확인해 주세요.',
@@ -658,7 +659,7 @@ function teacherSetup() {
   app.innerHTML = `<div class="wrap page">${bar('교사용: 구글 시트 연결')}<div class="setup"><p>처음 한 번만 연결하면 학생 기록이 선생님의 구글 시트에 쌓입니다.</p><ol>
     <li><b>새 시트 열기</b><p><a href="https://sheets.new" target="_blank" rel="noopener">새 구글 시트</a>를 만들고, 메뉴에서 확장 프로그램, Apps Script를 차례로 누릅니다.</p></li>
     <li><b>비밀번호 정하고 코드 붙여 넣기</b><p>교사용 화면에 들어올 비밀번호를 여섯 자 이상으로 정합니다. 코드를 복사해서 Apps Script에 있던 내용을 모두 지우고 붙여 넣은 뒤 저장합니다.</p><div class="row"><input id="new-pw" type="text" minlength="6" maxlength="40" autocomplete="off" aria-label="새 비밀번호" placeholder="새 비밀번호"><button class="main" id="copy-code">코드 복사</button></div></li>
-    <li><b>웹 앱으로 배포하기</b><p>배포, 새 배포, 유형 선택(톱니바퀴), 웹 앱을 차례로 누릅니다. 실행 사용자는 ‘나’, 액세스 권한은 ‘모든 사용자’로 고르고 배포합니다. 권한 승인 창이 나오면 선생님 계정으로 허용합니다.</p></li>
+    <li><b>웹 앱으로 배포하기</b><p>배포, 새 배포, 유형 선택(톱니바퀴), 웹 앱을 차례로 누릅니다. 실행 사용자는 ‘나’, 액세스 권한은 ‘모든 사용자’로 고르고 배포합니다. ‘Google 계정이 있는 모든 사용자’가 아닙니다. 권한 승인 창이 나오면 선생님 계정으로 허용합니다. ‘확인되지 않은 앱’이라는 경고가 나오면 고급을 누르고 이동을 누릅니다.</p></li>
     <li><b>주소 붙여 넣기</b><p>배포한 뒤 나오는 웹 앱 URL을 붙여 넣습니다. 주소는 /exec로 끝납니다.</p><div class="row"><input id="url" type="url" autocomplete="off" aria-label="웹 앱 URL" placeholder="https://script.google.com/macros/s/.../exec"><button class="main" id="link">연결하기</button></div></li></ol>
     <p class="note" role="alert"></p><div class="row"><button class="plain" id="sample">예시 화면 보기</button></div></div></div>`;
   const pw = app.querySelector('#new-pw'), note = app.querySelector('.note'), my = turn;
