@@ -32,10 +32,21 @@ button:disabled{opacity:.4;cursor:default}
 .menu svg{width:min(100%,190px);height:auto}
 .sample{display:flex;gap:6px;justify-content:center;width:100%}
 .sample svg{width:min(48%,130px);background:var(--paper);border-radius:14px}
-.game .menu button,.game .sets button{box-shadow:0 8px 0 rgba(20,24,60,.35)}
-.sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:18px;padding-top:12px}
-.sets button{background:var(--paper);text-align:left;display:grid;gap:6px;padding:20px 22px;box-shadow:0 6px 0 var(--sun-deep);align-content:start}
-.sets b{font-weight:400;font-size:24px}
+.game .menu button,.game .two button,.game .types button{box-shadow:0 8px 0 rgba(20,24,60,.35)}
+.menu small{display:block;font-size:20px;opacity:.75}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding-top:8px}
+.two section{display:grid;gap:16px;align-content:start}
+.two h2{font-size:28px;text-align:center}
+.two button,.types button{background:var(--paper);box-shadow:0 6px 0 var(--sun-deep)}
+.two button{text-align:left;display:grid;gap:6px;padding:20px 22px}
+.two b{font-weight:400;font-size:24px}
+.types{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px;flex:1;align-content:center}
+.types button{grid-column:span 2;display:grid;justify-items:center;align-content:start;gap:6px;padding:18px;border-radius:24px}
+.types button:nth-child(4){grid-column:2/span 2}
+.types b{font-weight:400;font-size:26px}
+.types small{font:17px/1.4 "Gowun Dodum",sans-serif}
+.art{display:block;height:130px}.art svg{height:100%;width:auto}
+.pair{display:flex;justify-content:center;height:100%}.pair svg{height:100%;width:auto;max-width:50%}
 .items{font:24px/1.4 "Jua",sans-serif;letter-spacing:.06em;color:#4a5080}
 .count{font:16px "Gowun Dodum",sans-serif}
 /* 학습 기록 */
@@ -72,11 +83,32 @@ body:not(.game) .say.bad{color:#a32313}
 .picture{font-size:64px;line-height:1}
 
 /* 게임 */
-body.game{background:#5a62a3;transition:background .8s}
-body.g1{background:#6068a8}body.g2{background:#8f93c4}body.g3{background:#c5a99d}body.g4{background:#eebf5c}body.g5{background:var(--sun)}
-.game .bar h1,.game .say{color:#fff}
-body.g2 .bar h1,body.g2 .say,body.g3 .bar h1,body.g3 .say,body.g4 .bar h1,body.g4 .say,body.g5 .bar h1,body.g5 .say{color:var(--ink)}
+body.game{transition:background .4s}
+body.night{background:#5a62a3}body.n1{background:#6068a8}body.n2{background:#8f93c4}body.n3{background:#c5a99d}body.n4{background:#eebf5c}body.n5{background:var(--sun)}
+body.sky{background:#9bd5f0}body.pond-sky{background:#b9e0a5}body.peach{background:#ffc3ad}body.lilac{background:#dccbf2}
+.night .bar h1,.night .say,.night .two h2{color:#fff}
+body.n2 .bar h1,body.n2 .say,body.n3 .bar h1,body.n3 .say,body.n4 .bar h1,body.n4 .say,body.n5 .bar h1,body.n5 .say{color:var(--ink)}
 .game .board{box-shadow:0 8px 0 rgba(20,24,60,.35)}
+.stage>svg:not(.monster){width:min(100%,30vh);height:auto}.stage>svg.pond{width:min(100%,440px)}
+.hopper{transition:transform .35s}.hop.jump{animation:jump .35s}
+.shake{animation:shake .4s}.pop{transform-box:fill-box;transform-origin:center}.pop.glow{animation:glow .7s infinite alternate}
+.sky .board{cursor:pointer}
+.work.t-judge{grid-template-columns:minmax(0,1fr);justify-items:center}
+.work.t-judge .board-box{width:min(100%,900px);order:-1;display:grid;gap:16px;justify-items:center}
+.work.t-judge .side{justify-items:center}.work.t-judge .say{min-height:1.4em}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:28px;width:100%}
+.duel>div{display:grid;gap:18px;justify-items:center}
+.mini-board{width:min(100%,46vh)}.mini-board .board{cursor:default;pointer-events:none}
+.mini-board.on .board{outline:6px solid var(--ink)}
+.friend{display:flex;align-items:center;gap:12px;font-size:26px}.friend svg{width:56px;height:56px}
+.right{background:var(--good)!important;color:#fff!important}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(100%,420px)}
+.choices button{font-size:clamp(30px,4vw,46px);min-height:96px}
+.lilac .board{cursor:default}
+.trophy{height:min(38vh,280px)}.trophy svg{height:100%;width:auto}
+@keyframes jump{50%{transform:translateY(-34px)}}
+@keyframes shake{20%,60%{transform:translateX(-4%)}40%,80%{transform:translateX(4%)}}
+@keyframes glow{to{transform:scale(1.35)}}
 .stage{width:100%;display:grid;gap:10px;justify-items:center}
 .monster{width:min(100%,38vh);height:auto;display:block;overflow:visible}
 .monster .body{transform-origin:100px 180px;animation:bob 1.8s ease-in-out infinite}
@@ -97,7 +129,6 @@ body.g2 .bar h1,body.g2 .say,body.g3 .bar h1,body.g3 .say,body.g4 .bar h1,body.g
 
 .end{min-height:100vh;min-height:100dvh;display:grid;align-content:center;justify-items:center;text-align:center;gap:18px;padding:32px 0}
 .end h1{font-size:clamp(36px,6vw,56px)}
-.end svg{width:min(420px,80vw);height:auto}
 .end p{font-size:21px;max-width:28em}
 
 dialog{border:0;border-radius:22px;padding:28px;width:min(460px,calc(100% - 32px));color:var(--ink);background:var(--paper)}
@@ -124,6 +155,9 @@ input{width:24px;height:24px;accent-color:var(--ink)}
   .monster{width:min(46vw,22vh)}
 }
 @media(max-width:600px){
+  .two{gap:12px}.two button{padding:12px}.two h2{font-size:21px}.two b{font-size:19px}.items{font-size:20px}
+  .types{grid-template-columns:minmax(0,1fr);gap:12px}.types button,.types button:nth-child(4){grid-column:auto;grid-template-columns:90px minmax(0,1fr);justify-items:start;text-align:left;padding:12px 16px;column-gap:14px}.art{height:76px;width:90px;grid-row:span 2}.types b{font-size:23px}.types small{font-size:16px}
+  .duel{gap:12px}.friend{font-size:20px;padding:8px 12px}.friend svg{width:38px;height:38px}.choices button{min-height:60px}
   .menu{grid-template-columns:minmax(0,1fr);gap:16px}
   .menu button{grid-template-columns:110px minmax(0,1fr);min-height:130px;padding:14px 20px;text-align:left;justify-items:start;align-items:center}
   .menu svg{width:100px}.sample svg{width:50px}.sample svg:only-child{width:90px}

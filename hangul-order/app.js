@@ -3,7 +3,7 @@
 const { glyph, judge } = Strokes, { COURSES, NAMES } = Content;
 const app = document.getElementById('app'), live = document.getElementById('live');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const PICTURE = { 나무: '🌳', 오리: '🦆', 포도: '🍇', 바다: '🌊', 나비: '🦋', 토끼: '🐰', 사과: '🍎', 의자: '🪑', 돼지: '🐷', 카메라: '📷', 가방: '🎒', 연필: '✏️', 우산: '☂️', 신발: '👟', 수박: '🍉', 자동차: '🚗', 무지개: '🌈', 강아지: '🐶', 선생님: '🧑‍🏫', 운동장: '🏟️' };
+const PICTURE = { 모자: '🧢', 기차: '🚂', 고구마: '🍠', 까치: '🐦‍⬛', 시계: '⏰', 낚시: '🎣', 볶음밥: '🍳', 떡볶이: '🍢', 닭장: '🐔', 여덟: '8️⃣', 나무: '🌳', 오리: '🦆', 포도: '🍇', 바다: '🌊', 나비: '🦋', 토끼: '🐰', 사과: '🍎', 의자: '🪑', 돼지: '🐷', 카메라: '📷', 가방: '🎒', 연필: '✏️', 우산: '☂️', 신발: '👟', 수박: '🍉', 자동차: '🚗', 무지개: '🌈', 강아지: '🐶', 선생님: '🧑‍🏫' };
 
 // ---------- 기록: 이 기기의 브라우저에만 저장하고 학생별로 나눈다 ----------
 const KEY = 'charye.v2', SEAT = 'charye.now';
@@ -13,7 +13,7 @@ const local = () => localStorage, session = () => sessionStorage;
 let store = { students: {}, level: 'easy', voice: true, sound: true, ...read(local, KEY) };
 let me = null;
 const save = () => write(local, KEY, store);
-const blank = who => ({ ...who, done: {}, miss: {}, why: {}, days: {}, beaten: 0 });
+const blank = who => ({ ...who, done: {}, miss: {}, why: {}, days: {}, beaten: 0, games: 0 });
 const seat = w => `${w.grade}-${w.cls}-${w.num}-${w.name}`;
 function enter(who) {
   const id = seat(who);
@@ -26,9 +26,11 @@ function enter(who) {
   me = store.students[id]; save(); write(session, SEAT, id);
 }
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-function record(word, missed, finished = true) {
-  if (finished) me.done[word] = 1;
-  if (missed) me.miss[word] = (me.miss[word] || 0) + missed; else delete me.miss[word];
+function record(word, missed, wrote = true) {
+  if (wrote) {
+    me.done[word] = 1;
+    if (missed) me.miss[word] = (me.miss[word] || 0) + missed; else delete me.miss[word];
+  }
   me.days[today()] = (me.days[today()] || 0) + 1; save();
 }
 const slip = type => { me.why[type] = (me.why[type] || 0) + 1; save(); };
@@ -110,7 +112,7 @@ const HINT = {
 };
 /* opt: guide(회색 글자), marks(시작점과 화살표), onStroke, onMiss, onDone */
 function makeBoard(host, ch, opt) {
-  const strokes = glyph(ch), w = thick(ch);
+  const strokes = opt.strokes || glyph(ch), w = thick(ch);
   let k = 0, pid = null, pts = [], line = null, misses = 0, show = opt.marks, locked = false, anims = [], alive = true, penSeen = false;
   host.innerHTML = `<svg class="board" viewBox="0 0 100 100" role="img" aria-label="${ch} 쓰는 칸">
     <defs><marker id="tip" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d93a26"/></marker></defs>
@@ -118,7 +120,7 @@ function makeBoard(host, ch, opt) {
     <g class="guide"></g><g class="ink"></g><g class="marks"></g></svg>`;
   const svg = host.firstElementChild, gGuide = svg.querySelector('.guide'), gInk = svg.querySelector('.ink'), gMarks = svg.querySelector('.marks');
   const add = (g, d, c, width) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); for (const [a, v] of Object.entries({ d, fill: 'none', stroke: c, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) p.setAttribute(a, v); g.append(p); return p; };
-  if (opt.guide) strokes.forEach(s => add(gGuide, path(s.pts), '#dcdce2', w));
+  if (opt.guide) glyph(ch).forEach(s => add(gGuide, path(s.pts), '#dcdce2', w));
 
   function marks() {
     gMarks.innerHTML = '';
@@ -148,7 +150,7 @@ function makeBoard(host, ch, opt) {
     if (e.pointerId !== pid) return;
     pid = null;
     if (e.type === 'pointercancel') { line.remove(); return; }
-    const res = judge(pts, strokes, k, store.level);
+    const res = judge(pts, strokes, k, store.level, !opt.guide);
     if (res.type === 'ok') {
       k++; misses = 0; show = opt.marks; marks(); good(k);
       opt.onStroke?.(k, strokes.length);
@@ -161,7 +163,7 @@ function makeBoard(host, ch, opt) {
       if (misses >= (opt.patience ?? 1)) { show = true; marks(); }
       wrong();
       const text = HINT[res.type](k + 1);
-      opt.onMiss?.(res.type, text);
+      opt.onMiss?.(res.type, !opt.guide && res.type === 'shape' ? '글자 모양을 떠올리며 크게 써요.' : text);
     }
   };
   svg.addEventListener('pointerup', finish);
@@ -170,7 +172,7 @@ function makeBoard(host, ch, opt) {
   return {
     count: strokes.length,
     /* 획을 차례로 써 보이기 */
-    async demo(onStep) {
+    async demo(onStep, pause = 260) {
       locked = true; gMarks.innerHTML = '';
       for (let i = 0; i < strokes.length && alive; i++) {
         onStep?.(i + 1);
@@ -181,7 +183,7 @@ function makeBoard(host, ch, opt) {
         const a = p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: ms, easing: 'ease-in-out' });
         anims.push(a);
         try { await a.finished; } catch { return false; }
-        await new Promise(r => setTimeout(r, 260));
+        await new Promise(r => setTimeout(r, pause));
       }
       gMarks.innerHTML = '';
       return alive;
@@ -236,30 +238,30 @@ function menu() {
 const MODE = { learn: '학습하기', play: '게임하기' };
 const finished = items => items.filter(i => me.done[i]).length;
 function courses(mode) {
-  leave(); document.body.className = mode === 'play' ? 'game g0' : '';
+  leave(); document.body.className = mode === 'play' ? 'game night' : '';
   app.innerHTML = `<div class="wrap page">${bar(MODE[mode])}<nav class="menu">${COURSES.map(c => {
     const word = { jamo: 'ㄱ', syll: '가', word: '나무' }[c.id];
-    return `<button data-c="${c.id}"><span class="sample">${[...word].map(h => mini(h, '#20264f')).join('')}</span>${c.name}</button>`; }).join('')}</nav></div>`;
+    return `<button data-c="${c.id}"><span class="sample">${[...word].map(h => mini(h, '#20264f')).join('')}</span><span><small>${c.step}</small>${c.name}</span></button>`; }).join('')}</nav></div>`;
   on('#back', menu); on('[data-c]', el => sets(mode, COURSES.find(c => c.id === el.dataset.c)));
 }
 
 function sets(mode, course) {
-  leave(); document.body.className = mode === 'play' ? 'game g0' : '';
-  app.innerHTML = `<div class="wrap page">${bar(`${MODE[mode]}: ${course.name}`, '뒤로')}<div class="sets">${course.sets.map(s => {
+  leave(); document.body.className = mode === 'play' ? 'game night' : '';
+  app.innerHTML = `<div class="wrap page">${bar(`${MODE[mode]}: ${course.step} ${course.name}`, '뒤로')}<div class="two">${course.columns.map(col => `<section><h2>${col.name}</h2>${col.sets.map(s => {
     const n = finished(s.items);
-    return `<button data-s="${s.id}"><b>${s.name}</b><span class="items">${s.items.join(' ')}</span><span class="count">${n === s.items.length ? '모두 완성' : n ? `${n}개 완성` : '새로 시작'}</span></button>`; }).join('')}</div></div>`;
+    return `<button data-s="${s.id}"><b>${s.name}</b><span class="items">${s.items.join(' ')}</span><span class="count">${n === s.items.length ? '모두 완성' : `${s.items.length}개 중 ${n}개 완성`}</span></button>`; }).join('')}</section>`).join('')}</div></div>`;
   on('#back', () => courses(mode));
-  on('[data-s]', el => { const s = course.sets.find(x => x.id === el.dataset.s); mode === 'play' ? play(s) : learn(s); });
+  on('[data-s]', el => { const s = course.sets.find(x => x.id === el.dataset.s); mode === 'play' ? types(s) : learn(s); });
 }
 const courseOf = set => COURSES.find(c => c.sets.some(s => s.id === set.id));
-const up = (mode, set) => { const c = courseOf(set); c ? sets(mode, c) : menu(); };
+const up = set => { const c = courseOf(set); c ? sets('learn', c) : menu(); };
 
 const WHY = { order: '순서가 바뀌었어요', direction: '방향이 반대였어요', start: '시작하는 곳이 달랐어요', merge: '두 획을 이어 썼어요', split: '한 획을 끊어 썼어요', shape: '회색 글자에서 벗어났어요' };
 function log() {
   leave();
   const again = weak(), why = Object.entries(me.why).sort((a, b) => b[1] - a[1]).slice(0, 3), days = Object.entries(me.days).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 5);
   app.innerHTML = `<div class="wrap page">${bar('학습 기록')}<div class="log">
-    <section><h2>완성한 글자</h2>${COURSES.map(c => { const all = c.sets.flatMap(s => s.items), n = finished(all); return `<div class="meter"><span>${c.name}</span><i><u style="width:${n / all.length * 100}%"></u></i><span>${n}/${all.length}</span></div>`; }).join('')}<p>물리친 먹물 괴물: <b>${me.beaten}마리</b></p></section>
+    <section><h2>완성한 글자</h2>${COURSES.map(c => { const all = c.sets.flatMap(s => s.items), n = finished(all); return `<div class="meter"><span>${c.name}</span><i><u style="width:${n / all.length * 100}%"></u></i><span>${n}/${all.length}</span></div>`; }).join('')}<p>끝까지 한 게임: <b>${me.games || 0}판</b>, 물리친 먹물 괴물: <b>${me.beaten}마리</b></p></section>
     <section><h2>다시 써 볼 글자</h2>${again.length ? `<p class="again">${again.join(' ')}</p><button class="main" id="retry">다시 써 보기</button>` : '<p>아직 없어요.</p>'}</section>
     <section><h2>자주 틀린 까닭</h2>${why.length ? why.map(([t, n]) => `<p class="line"><span>${WHY[t] || ''}</span><b>${n}번</b></p>`).join('') : '<p>아직 없어요.</p>'}</section>
     <section><h2>공부한 날</h2>${days.length ? days.map(([d, n]) => `<p class="line"><span>${+d.slice(5, 7)}월 ${+d.slice(8)}일</span><b>${n}번 썼어요</b></p>`).join('') : '<p>오늘 처음 시작해요.</p>'}</section></div></div>`;
@@ -279,10 +281,10 @@ function learn(set, i = 0, step = 0) {
       <p class="say"></p>
       <div class="row"><button class="plain" id="redo">다시 하기</button><button class="main" id="next">다음</button></div>
     </div><div class="board-box"></div></div></div>`;
-  on('#back', () => up('learn', set)); on('#hear', () => speak(soundName(word)));
+  on('#back', () => up(set)); on('#hear', () => speak(soundName(word)));
   on('[data-i]', el => learn(set, +el.dataset.i, 0)); on('[data-step]', el => learn(set, i, +el.dataset.step));
   on('#redo', () => learn(set, i, step));
-  const forward = () => step < 2 ? learn(set, i, step + 1) : i + 1 < set.items.length ? learn(set, i + 1, 0) : up('learn', set);
+  const forward = () => step < 2 ? learn(set, i, step + 1) : i + 1 < set.items.length ? learn(set, i + 1, 0) : up(set);
   on('#next', forward);
   const my = turn, box = app.querySelector('.board-box');
   const cells = () => { const el = app.querySelector('.cells'); if (el) el.innerHTML = [...word].map((h, n) => `<span class="cell" aria-current="${n === c}">${mini(h, n < c ? '#20264f' : '#dcdce2')}</span>`).join(''); };
@@ -315,61 +317,211 @@ function learn(set, i = 0, step = 0) {
 }
 
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-function play(set) {
-  leave();
-  let list = shuffle(set.items); while (list.length < 5) list = list.concat(shuffle(set.items)); list = list.slice(0, 5);
-  let at = 0, clean = 0; const stumbled = new Set();
-  document.body.className = 'game g0';
-  app.innerHTML = `<div class="wrap"><div class="bar"><button class="plain" id="back">뒤로</button><h1></h1></div>
-    <div class="work"><div class="side"><div class="stage"></div><div class="cells"></div><p class="say"></p></div><div class="board-box"></div></div></div>`;
-  on('#back', () => up('play', set));
-  const my = turn, box = app.querySelector('.board-box'), stage = app.querySelector('.stage');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const restart = (el, c) => { el.classList.remove(c); el.getBoundingClientRect(); el.classList.add(c); };
+const face = {
+  cat: '<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M20 62L18 14L48 32H72L102 14L100 62Q100 106 60 106T20 62Z" fill="#e8833a"/><path d="M52 34L56 52M68 34L64 52" stroke="#a8521a" stroke-width="5" stroke-linecap="round"/><circle cx="42" cy="66" r="7" fill="#20264f"/><circle cx="78" cy="66" r="7" fill="#20264f"/><path d="M54 78H66L60 85ZM60 85Q52 95 45 88M60 85Q68 95 75 88" fill="#20264f" stroke="#20264f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 74L30 78M6 90L30 86M114 74L90 78M114 90L90 86" stroke="#20264f" stroke-width="3" stroke-linecap="round"/></svg>',
+  rabbit: '<svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="42" cy="30" rx="12" ry="30" fill="#cfd4ea"/><ellipse cx="78" cy="30" rx="12" ry="30" fill="#cfd4ea"/><ellipse cx="42" cy="32" rx="5" ry="20" fill="#f7a8a0"/><ellipse cx="78" cy="32" rx="5" ry="20" fill="#f7a8a0"/><ellipse cx="60" cy="78" rx="42" ry="36" fill="#cfd4ea"/><circle cx="44" cy="74" r="7" fill="#20264f"/><circle cx="76" cy="74" r="7" fill="#20264f"/><path d="M55 84H65L60 90Z" fill="#d93a26"/><path d="M60 90V97M60 97Q53 102 48 97M60 97Q67 102 72 97" fill="none" stroke="#20264f" stroke-width="3" stroke-linecap="round"/></svg>'
+};
+const frog = '<path d="M-30 6Q-46 24 -24 24H24Q46 24 30 6Z" fill="#1f7a46"/><ellipse cx="0" cy="0" rx="32" ry="24" fill="#35a862"/><circle cx="-17" cy="-20" r="12" fill="#35a862"/><circle cx="17" cy="-20" r="12" fill="#35a862"/><circle cx="-17" cy="-22" r="7" fill="#fff"/><circle cx="17" cy="-22" r="7" fill="#fff"/><circle cx="-15" cy="-22" r="3.5" fill="#20264f"/><circle cx="19" cy="-22" r="3.5" fill="#20264f"/><path d="M-16 4Q0 16 16 4" fill="none" stroke="#14532d" stroke-width="4" stroke-linecap="round"/>';
+const balloon = (c, x, y, r) => `<path d="M${x} ${y + r * 1.15}q${r * .5} ${r * .7} 0 ${r * 1.4}" fill="none" stroke="#20264f" stroke-width="${r * .1}"/><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.15}" fill="${c}"/><ellipse cx="${x - r * .35}" cy="${y - r * .45}" rx="${r * .2}" ry="${r * .3}" fill="#fff" opacity=".6"/>`;
+const TINT = ['#d93a26', '#2f63c9', '#17804f', '#8a3fb0', '#c25a00', '#0f7f92'];
+const pond = () => `<svg class="pond" viewBox="0 0 400 190" role="img" aria-label="연못을 건너는 개구리"><rect y="70" width="400" height="120" rx="20" fill="#3f9fc4"/><path d="M0 70H70Q84 130 60 190H20Q0 190 0 170ZM400 70H330Q316 130 340 190H380Q400 190 400 170Z" fill="#7cc36a"/>${[100, 150, 200, 250, 300].map((x, i) => `<ellipse cx="${x}" cy="${128 + i % 2 * 14}" rx="20" ry="9" fill="#cfd4dd"/>`).join('')}<path d="M372 96V38" stroke="#20264f" stroke-width="4"/><path d="M372 38L340 50L372 62Z" fill="#d93a26"/><g class="hopper"><g class="hop">${frog}</g></g></svg>`;
 
-  function round() {
-    if (my !== turn) return;
-    const word = list[at], total = [...word].reduce((s, h) => s + glyph(h).length, 0);
-    let c = 0, before = 0, broken = 0, missed = 0;
-    document.body.className = 'game g' + at;
-    app.querySelector('h1').textContent = `먹물 괴물 ${at + 1}/${list.length}`;
-    stage.innerHTML = monster(at) + `<div class="shield" role="img" aria-label="괴물의 방패">${'<i></i>'.repeat(total)}</div>`;
-    const m = stage.querySelector('.monster'), act = n => { m.classList.remove('hit', 'laugh'); m.getBoundingClientRect(); m.classList.add(n); };
-    const shields = () => stage.querySelectorAll('.shield i').forEach((el, n) => el.classList.toggle('off', n < broken));
-    const cells = () => { app.querySelector('.cells').innerHTML = word.length > 1 ? [...word].map((h, n) => `<span class="cell" aria-current="${n === c}">${mini(h, n < c ? '#20264f' : '#dcdce2')}</span>`).join('') : ''; };
-    function letter() {
-      if (my !== turn) return;
-      cells(); broken = before; shields(); board?.stop();
-      board = makeBoard(box, word[c], {
-        guide: true, marks: false, patience: 2,
-        onStroke: n => { broken = before + n; shields(); act('hit'); },
-        onMiss: (type, text) => { missed++; slip(type); act('laugh'); tell(text, true); },
-        onDone: () => {
-          before += board.count;
-          if (c + 1 < word.length) { c++; later(letter, 450); return; }
-          c++; cells();
-          if (missed) stumbled.add(word); else clean++;
-          me.beaten++; record(word, missed);
-          m.classList.remove('hit', 'laugh'); m.classList.add('gone'); cheer();
-          tell('괴물이 사라졌어요!', false, false); speak(soundName(word));
-          at++; document.body.className = 'game g' + at;
-          later(() => at < list.length ? round() : finish(), 1500);
-        }
+/* 게임 유형. round(g, word)는 한 판을 진행하고 끝나면 g.win()을 부른다. */
+const GAMES = {
+  monster: {
+    name: '괴물 물리치기', how: '순서대로 쓰면 괴물이 사라져요.', writes: true, unit: '괴물',
+    icon: () => monster(0), sky: i => 'night n' + i, cheer: '괴물이 사라졌어요!',
+    round(g, word) {
+      const total = [...word].reduce((s, h) => s + glyph(h).length, 0);
+      g.stage.innerHTML = monster(g.at) + `<div class="shield" role="img" aria-label="괴물의 방패">${'<i></i>'.repeat(total)}</div>`;
+      const m = g.stage.querySelector('.monster'), act = n => { m.classList.remove('hit', 'laugh'); restart(m, n); };
+      g.tell(`${soundName(word)}, 순서대로 써요!`);
+      g.write(word, { guide: true, patience: 2 }, {
+        hit: n => { g.stage.querySelectorAll('.shield i').forEach((el, k) => el.classList.toggle('off', k < n)); act('hit'); },
+        miss: () => act('laugh'),
+        done: () => { me.beaten++; m.classList.remove('hit', 'laugh'); m.classList.add('gone'); g.win(); }
       });
     }
-    tell(`${soundName(word)}, 순서대로 써요!`);
-    letter();
+  },
+  balloon: {
+    name: '풍선 터뜨리기', how: '먼저 쓰는 획부터 풍선을 톡톡 눌러요.', writes: false, unit: '글자',
+    icon: () => `<svg viewBox="0 0 200 200" aria-hidden="true">${balloon('#d93a26', 62, 74, 40)}${balloon('#2f63c9', 138, 66, 40)}${balloon('#17804f', 102, 118, 40)}</svg>`,
+    sky: () => 'sky', cheer: '풍선을 모두 터뜨렸어요!',
+    round(g, word) {
+      let c = 0;
+      const letter = () => {
+        const ch = word[c], strokes = glyph(ch), w = thick(ch); let k = 0, slips = 0, busy = false;
+        g.cells(word, c);
+        // 풍선이 겹치지 않도록 획마다 가장 떨어진 자리를 고른다.
+        const spots = [];
+        strokes.forEach(s => {
+          const p = Strokes.resample(s.pts, 21), away = q => Math.min(99, ...spots.map(o => Math.hypot(o[0] - q[0], o[1] - q[1])));
+          spots.push([10, 7, 13, 4, 16, 2, 18].map(i => p[i]).reduce((a, b) => away(b) > away(a) + 3 ? b : a));
+        });
+        const near = Math.min(...spots.flatMap((a, i) => spots.slice(i + 1).map(b => Math.hypot(a[0] - b[0], a[1] - b[1]))), 16);
+        const r = Math.max(3.2, Math.min(7.5, near * .5));
+        g.box.innerHTML = `<svg class="board" viewBox="0 0 100 100" role="img" aria-label="${ch} 풍선"><g class="guide">${strokes.map(s => `<path d="${path(s.pts)}" fill="none" stroke="#dcdce2" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</g>${spots.map((q, i) => `<g class="pop" data-k="${i}">${balloon(TINT[i % 6], q[0], q[1], r)}</g>`).join('')}</svg>`;
+        const svg = g.box.firstElementChild, ink = svg.querySelector('.guide');
+        svg.addEventListener('pointerdown', e => {
+          if (busy || k >= strokes.length) return;
+          const b = svg.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 100, y = (e.clientY - b.top) / b.height * 100;
+          const left = spots.map((q, i) => [i, Math.hypot(q[0] - x, q[1] - y)]).filter(q => q[0] >= k).sort((a, z) => a[1] - z[1])[0];
+          if (left[1] > Math.max(8, r * 1.8)) return;
+          const el = svg.querySelector(`[data-k="${left[0]}"]`);
+          if (left[0] !== k) { slips++; restart(el, 'shake'); if (slips > 1) svg.querySelector(`[data-k="${k}"]`).classList.add('glow'); g.miss('order', '더 먼저 쓰는 획이 있어요.'); return; }
+          el.remove(); slips = 0; k++; good(k);
+          ink.insertAdjacentHTML('beforeend', `<path d="${path(strokes[k - 1].pts)}" fill="none" stroke="#20264f" stroke-width="${w * .82}" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 2"/>`);
+          ink.lastElementChild.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: calm ? 1 : 350 });
+          if (k === strokes.length) { busy = true; c++; g.cells(word, c); if (c < word.length) g.later(letter, 700); else g.win(); }
+        });
+      };
+      g.stage.innerHTML = this.icon();
+      g.tell('먼저 쓰는 획부터 눌러요!'); letter();
+    }
+  },
+  frog: {
+    name: '개구리 징검다리', how: '순서를 기억했다가 회색 글자 없이 써요.', writes: true, unit: '글자',
+    icon: () => `<svg viewBox="0 0 200 200" aria-hidden="true"><ellipse cx="100" cy="150" rx="86" ry="30" fill="#3f9fc4"/><ellipse cx="100" cy="146" rx="52" ry="18" fill="#cfd4dd"/><g transform="translate(100 98) scale(1.9)">${frog}</g></svg>`,
+    sky: () => 'pond-sky', cheer: '개구리가 연못을 건넜어요!',
+    round(g, word) {
+      const total = [...word].reduce((s, h) => s + glyph(h).length, 0);
+      g.stage.innerHTML = pond();
+      const f = g.stage.querySelector('.hopper'), hop = f.firstElementChild, go = n => { f.style.transform = `translate(${36 + 328 * n / total}px,${n === 0 || n === total ? 66 : 104}px)`; };
+      go(0);
+      g.write(word, { guide: false, patience: 2, preview: true }, {
+        hit: n => { go(n); restart(hop, 'jump'); }, miss: () => restart(hop, 'shake'), done: () => g.win()
+      });
+    }
+  },
+  judge: {
+    name: '누가 맞게 썼을까', how: '두 친구가 쓰는 모습을 보고 바르게 쓴 친구를 골라요.', writes: false, unit: '문제',
+    icon: () => `<span class="pair">${face.cat}${face.rabbit}</span>`, sky: () => 'peach', cheer: '바르게 쓴 친구를 찾았어요!',
+    async round(g, word) {
+      const ch = [...word].sort((a, b) => glyph(b).length - glyph(a).length)[0], right = glyph(ch), bad = Strokes.mistake(right);
+      const who = ['cat', 'rabbit'], names = { cat: '고양이', rabbit: '토끼' }, answer = who[Math.floor(Math.random() * 2)];
+      g.stage.innerHTML = '';
+      g.box.innerHTML = `<div class="duel">${who.map(w => `<div><div class="mini-board" data-b="${w}"></div><button class="plain friend" data-w="${w}">${face[w]}${names[w]}</button></div>`).join('')}</div><button class="plain" id="replay">다시 보기</button>`;
+      who.forEach(w => makeBoard(g.box.querySelector(`[data-b="${w}"]`), ch, { guide: true, marks: false, strokes: [] }));
+      let run = 0;
+      const show = async () => {
+        const mine = ++run; let still = true;
+        g.tell('누가 순서대로 썼을까요?');
+        for (const w of who) {
+          const host = g.box.querySelector(`[data-b="${w}"]`);
+          board?.stop(); board = makeBoard(host, ch, { guide: true, marks: false, strokes: w === answer ? right : bad.strokes });
+          host.classList.add('on'); still = await board.demo(null, 330); host.classList.remove('on');
+          if (!still || mine !== run || !g.alive()) return;
+        }
+      };
+      g.box.querySelector('#replay').addEventListener('click', show);
+      g.box.querySelectorAll('[data-w]').forEach(el => el.addEventListener('click', () => {
+        if (g.over) return;
+        if (el.dataset.w === answer) { run++; board?.stop(); el.classList.add('right'); g.win(); }
+        else { el.disabled = true; g.miss('look', bad.type === 'order' ? `${names[el.dataset.w]}는 순서를 바꿔 썼어요.` : `${names[el.dataset.w]}는 한 획을 거꾸로 썼어요.`); }
+      }));
+      show();
+    }
+  },
+  guess: {
+    name: '무엇을 쓰고 있을까', how: '한 획씩 나타나는 글자를 보고 알아맞혀요.', writes: false, unit: '문제',
+    icon: () => `<svg viewBox="0 0 200 200" aria-hidden="true"><rect x="22" y="22" width="156" height="156" rx="20" fill="#e9ddfa"/><path d="M66 60V140" stroke="#20264f" stroke-width="16" stroke-linecap="round"/><text x="126" y="138" text-anchor="middle" font-family="Jua,sans-serif" font-size="104" fill="#d93a26">?</text></svg>`,
+    sky: () => 'lilac', cheer: '맞혔어요!',
+    async round(g, word) {
+      const others = shuffle(g.set.items.filter(w => w !== word && (w.length === 1 || w[0] !== word[0]))).slice(0, 3);
+      g.stage.innerHTML = `<div class="choices">${shuffle([word, ...others]).map(w => `<button class="plain" data-a="${w}">${w}</button>`).join('')}</div>`;
+      let run = 0;
+      const show = async () => {
+        const mine = ++run;
+        for (const ch of word) {
+          board?.stop(); board = makeBoard(g.box, ch, { guide: false, marks: false });
+          const ok = await board.demo(null, 700);
+          if (!ok || mine !== run || !g.alive()) return;
+          await wait(500); if (mine !== run || !g.alive()) return;
+        }
+      };
+      g.stage.querySelectorAll('[data-a]').forEach(el => el.addEventListener('click', () => {
+        if (g.over) return;
+        if (el.dataset.a === word) { el.classList.add('right'); g.win(); }
+        else { el.disabled = true; g.miss('look', '획이 나타나는 모습을 다시 보아요.'); show(); }
+      }));
+      g.tell('무엇을 쓰고 있을까요?'); show();
+    }
+  }
+};
+
+function types(set) {
+  leave(); document.body.className = 'game night';
+  app.innerHTML = `<div class="wrap page">${bar(`${courseOf(set).step} ${courseOf(set).name}, ${set.name}`, '뒤로')}<nav class="types">${Object.entries(GAMES).map(([id, t]) => `<button data-t="${id}"><span class="art">${t.icon()}</span><b>${t.name}</b><small>${t.how}</small></button>`).join('')}</nav></div>`;
+  on('#back', () => sets('play', courseOf(set))); on('[data-t]', el => play(set, el.dataset.t));
+}
+
+function play(set, type) {
+  leave();
+  const game = GAMES[type], my = turn, stumbled = new Set();
+  let list = shuffle(set.items); while (list.length < 5) list = list.concat(shuffle(set.items)); list = list.slice(0, 5);
+  let clean = 0, missed = 0;
+  app.innerHTML = `<div class="wrap"><div class="bar"><button class="plain" id="back">뒤로</button><h1></h1></div>
+    <div class="work t-${type}"><div class="side"><div class="stage"></div><div class="cells"></div><p class="say"></p></div><div class="board-box"></div></div></div>`;
+  on('#back', () => types(set));
+  const g = {
+    set, at: 0, over: false, tell, stage: app.querySelector('.stage'), box: app.querySelector('.board-box'),
+    alive: () => my === turn,
+    later: (f, ms) => later(() => my === turn && f(), ms),
+    cells(word, c) { app.querySelector('.cells').innerHTML = word.length > 1 ? [...word].map((h, n) => `<span class="cell" aria-current="${n === c}">${mini(h, n < c ? '#20264f' : '#dcdce2')}</span>`).join('') : ''; },
+    miss(why, text) { missed++; if (WHY[why]) slip(why); wrong(); tell(text, true); },
+    /* 낱말을 한 글자씩 쓰게 한다. */
+    write(word, opt, call) {
+      let c = 0, before = 0;
+      const letter = async () => {
+        if (!g.alive()) return;
+        g.cells(word, c); board?.stop();
+        if (opt.preview) {
+          tell('순서를 잘 기억해요.'); board = makeBoard(g.box, word[c], { guide: true, marks: false });
+          if (!await board.demo(null, 160) || !g.alive()) return;
+          await wait(500); if (!g.alive()) return;
+          tell('이제 기억해서 써요!');
+        }
+        const b = board = makeBoard(g.box, word[c], {
+          guide: opt.guide, marks: false, patience: opt.patience,
+          onStroke: n => call.hit(before + n),
+          onMiss: (why, text) => { missed++; slip(why); call.miss(); tell(text, true); },
+          onDone: () => { before += b.count; c++; g.cells(word, c); if (c < word.length) g.later(letter, 500); else call.done(); }
+        });
+      };
+      letter();
+    },
+    win() {
+      if (g.over) return;
+      g.over = true;
+      const word = list[g.at];
+      if (missed) stumbled.add(word); else clean++;
+      record(word, missed, game.writes); cheer();
+      tell(game.cheer, false, false); speak(soundName(word)); g.at++;
+      if (type === 'monster') document.body.className = 'game ' + game.sky(g.at);
+      g.later(() => g.at < list.length ? next() : finish(), 1600);
+    }
+  };
+  function next() {
+    missed = 0; g.over = false; board?.stop(); board = null;
+    document.body.className = 'game ' + game.sky(g.at);
+    app.querySelector('h1').textContent = `${game.name} ${g.at + 1}/${list.length}`;
+    g.stage.innerHTML = g.box.innerHTML = ''; app.querySelector('.cells').innerHTML = '';
+    game.round(g, list[g.at]);
   }
   function finish() {
-    if (my !== turn) return;
-    leave();
-    const again = [...stumbled], here = turn;
-    app.innerHTML = `<div class="wrap end"><h1>먹물 괴물을 모두 물리쳤어요!</h1>${heroArt().replace(/<svg x="400"[\s\S]*?<\/svg><\/svg>/, '')}
-      <p>${clean ? `괴물 5마리 중 ${clean}마리는 한 번도 틀리지 않고 물리쳤어요.` : '끝까지 포기하지 않고 물리쳤어요.'}</p>
+    me.games = (me.games || 0) + 1; save(); leave();
+    const again = [...stumbled];
+    app.innerHTML = `<div class="wrap end"><h1>${game.name} 성공!</h1><div class="trophy">${game.icon()}</div>
+      <p>${clean ? `${list.length}개 중 ${clean}개는 한 번도 틀리지 않았어요.` : '끝까지 포기하지 않고 해냈어요.'}</p>
       ${again.length ? `<p>다시 써 볼 것: <b class="jua">${again.join(', ')}</b></p>` : ''}
-      <div class="row">${again.length ? '<button class="main" id="retry">다시 연습하기</button>' : ''}<button class="${again.length ? 'plain' : 'main'}" id="more">한 번 더 하기</button><button class="plain" id="back">처음으로</button></div></div>`;
-    on('#back', menu); on('#more', () => play(set)); on('#retry', () => learn({ ...set, items: again, name: '다시 써 볼 글자' }, 0, 1));
-    if (here === turn) speak('먹물 괴물을 모두 물리쳤어요!');
+      <div class="row">${again.length ? '<button class="main" id="retry">다시 써 보기</button>' : ''}<button class="${again.length ? 'plain' : 'main'}" id="more">한 번 더 하기</button><button class="plain" id="other">다른 게임</button><button class="plain" id="back">처음으로</button></div></div>`;
+    on('#back', menu); on('#more', () => play(set, type)); on('#other', () => types(set));
+    on('#retry', () => learn({ ...set, id: 'again', items: again, name: '다시 써 볼 글자' }, 0, 1));
+    speak('성공! 참 잘했어요!');
   }
-  round();
+  next();
 }
 
 // ---------- 설정 ----------

@@ -129,8 +129,9 @@
 
   /* 방금 쓴 획을 k번째 획과 비교한다.
      결과: ok | order(다른 획을 먼저) | direction(반대로) | start(시작점) | merge(이어 씀) | split(끊어 씀) | shape */
-  function judge(user, strokes, k, level = 'easy') {
-    const tol = TOLERANCE[level] || TOLERANCE.easy;
+  function judge(user, strokes, k, level = 'easy', loose = false) {
+    // loose: 회색 글자 없이 쓸 때는 자리가 조금 벗어나도 받아 준다.
+    const tol = (TOLERANCE[level] || TOLERANCE.easy) * (loose ? 1.5 : 1);
     const want = strokes[k].pts, wantLen = length(want), userLen = length(user);
     const u = resample(user), back = u.slice().reverse();
     // 꼭지처럼 아주 짧은 획은 위치만 본다.
@@ -162,7 +163,20 @@
     return { type: 'shape' };
   }
 
-  const api = { glyph, judge, length, resample, JAMO, PAIR, MIX };
+  /* 순서나 방향이 틀린 획 목록을 만든다. '누가 맞게 썼을까' 게임에서 쓴다. */
+  function mistake(strokes, random = Math.random) {
+    const out = strokes.slice();
+    if (out.length > 1 && random() < .7) {
+      const i = Math.floor(random() * (out.length - 1));
+      [out[i], out[i + 1]] = [out[i + 1], out[i]];
+      return { strokes: out, type: 'order' };
+    }
+    const i = Math.floor(random() * out.length);
+    out[i] = { ...out[i], pts: out[i].pts.slice().reverse() };
+    return { strokes: out, type: 'direction' };
+  }
+
+  const api = { mistake, glyph, judge, length, resample, JAMO, PAIR, MIX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Strokes = api;
 })(this);
