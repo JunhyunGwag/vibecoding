@@ -13,7 +13,7 @@ const local = () => localStorage, session = () => sessionStorage;
 let store = { students: {}, level: 'easy', speed: 'normal', voice: true, sound: true, ...read(local, KEY) };
 let me = null;
 const save = () => write(local, KEY, store);
-const blank = who => ({ ...who, done: {}, miss: {}, why: {}, days: {}, beaten: 0, games: 0, best: {}, lv: {} });
+const blank = who => ({ ...who, done: {}, miss: {}, why: {}, days: {}, beaten: 0, games: 0, best: {}, lv: {}, at: null });
 const seat = w => `${w.grade}-${w.cls}-${w.num}-${w.name}`;
 function enter(who) {
   const id = seat(who);
@@ -23,7 +23,7 @@ function enter(who) {
     const old = read(local, 'charye.v1');
     if (old) { Object.assign(store.students[id], { done: old.done || {}, miss: old.miss || {} }); write(local, 'charye.v1', null); }
   }
-  me = store.students[id]; save(); write(session, SEAT, id);
+  me = store.students[id]; me.last = Date.now(); save(); write(session, SEAT, id);
 }
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 function record(word, missed, wrote = true) {
@@ -207,12 +207,15 @@ const bar = (title, back = '처음으로') => `<div class="bar"><button class="p
 
 function login() {
   leave(); me = null; write(session, SEAT, null);
+  const seen = s => s.last || Date.parse(Object.keys(s.days).sort().pop()) || 0;
+  const recent = Object.values(store.students).sort((a, b) => seen(b) - seen(a)).slice(0, 6);
   app.innerHTML = `<div class="wrap hero"><form class="login" autocomplete="off"><h1>차례차례 한글</h1>
+      ${recent.length ? `<div class="recent">${recent.map((s, i) => `<button type="button" class="main" data-r="${i}">${esc(s.name)}<small>${s.grade}학년 ${s.cls}반 ${s.num}번</small></button>`).join('')}</div><p class="or">이름을 눌러 이어서 하거나, 새로 들어가요.</p>` : ''}
       <div class="seat"><label><input id="grade" inputmode="numeric" maxlength="1" required>학년</label><label><input id="cls" inputmode="numeric" maxlength="2" required>반</label><label><input id="num" inputmode="numeric" maxlength="2" required>번</label></div>
       <label class="name">이름<input id="who" maxlength="10" required></label>
       <p class="note" role="alert"></p>
       <div class="row"><button class="main big">들어가기</button><button type="button" class="plain" id="open-set">설정</button></div></form>${heroArt()}</div>`;
-  on('#open-set', openSettings);
+  on('#open-set', openSettings); on('[data-r]', el => { enter(recent[el.dataset.r]); menu(); });
   const form = app.querySelector('form'), val = id => form.querySelector('#' + id).value.trim();
   let asked = '';
   form.addEventListener('submit', e => {
@@ -226,13 +229,21 @@ function login() {
   });
 }
 
+/* 마지막으로 공부하던 자리. 자료가 바뀌어 찾을 수 없으면 없는 것으로 본다. */
+function place() {
+  const set = COURSES.flatMap(c => c.sets).find(s => s.id === me.at?.set), i = set ? set.items.indexOf(me.at.word) : -1;
+  return i < 0 ? null : { set, i, step: me.at.step };
+}
+const keep = (set, i, step) => { me.at = { set: set.id, word: set.items[i], step }; save(); };
+
 function menu() {
-  leave();
+  leave(); const go = place();
   app.innerHTML = `<div class="wrap page"><div class="bar"><h1>${esc(me.name)}, 안녕!</h1><button class="plain" id="open-set">설정</button><button class="plain" id="out">나가기</button></div>
+    ${go ? `<button class="main resume" id="resume">이어서 학습하기<small>${courseOf(go.set).step} ${courseOf(go.set).name}, ${go.set.name}: ${go.set.items[go.i]}</small></button>` : ''}
     <nav class="menu"><button data-go="learn"><svg viewBox="0 0 200 200" aria-hidden="true"><rect x="22" y="22" width="150" height="156" rx="12" fill="#fffdf6"/><g transform="translate(30 32) scale(1.36)">${glyph('ㄱ').map(s => `<path d="${path(s.pts)}" fill="none" stroke="#dcdce2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</g><path d="M62 69H118" stroke="#20264f" stroke-width="13" stroke-linecap="round"/><g transform="translate(120 66) rotate(-42) scale(.62)">${pencil}</g></svg>학습하기</button>
     <button data-go="play">${monster(0)}게임하기</button>
     <button data-go="log"><svg viewBox="0 0 200 200" aria-hidden="true"><rect x="30" y="18" width="140" height="164" rx="12" fill="#fffdf6"/><rect x="50" y="110" width="24" height="48" rx="5" fill="#ffc92e"/><rect x="88" y="82" width="24" height="76" rx="5" fill="#d93a26"/><rect x="126" y="50" width="24" height="108" rx="5" fill="#20264f"/></svg>학습 기록</button></nav></div>`;
-  on('#open-set', openSettings); on('#out', login);
+  on('#open-set', openSettings); on('#out', login); on('#resume', () => learn(go.set, go.i, go.step));
   on('[data-go]', el => ({ log, learn: courses, play: types })[el.dataset.go]());
 }
 
@@ -333,6 +344,7 @@ const STEPS = ['보기', '따라 쓰기', '혼자 쓰기'];
 function learn(set, i = 0, step = 0) {
   leave();
   const word = set.items[i]; let c = 0, missed = 0;
+  if (courseOf(set)) keep(set, i, step);
   app.innerHTML = `<div class="wrap"><div class="bar"><button class="plain" id="back">뒤로</button><h1>${set.name}</h1><button class="plain" id="hear">소리 듣기</button></div>
     <div class="work"><div class="side">
       <div class="pick-row">${set.items.map((w, n) => `<button class="pick ${me.done[w] ? 'done' : ''}" data-i="${n}" aria-current="${n === i}">${w}</button>`).join('')}</div>
@@ -345,7 +357,8 @@ function learn(set, i = 0, step = 0) {
   on('#back', () => up(set)); on('#hear', () => speak(soundName(word)));
   on('[data-i]', el => learn(set, +el.dataset.i, 0)); on('[data-step]', el => learn(set, i, +el.dataset.step));
   on('#redo', () => learn(set, i, step));
-  const forward = () => step < 2 ? learn(set, i, step + 1) : i + 1 < set.items.length ? learn(set, i + 1, 0) : up(set);
+  const forward = () => step < 2 ? learn(set, i, step + 1) : i + 1 < set.items.length ? learn(set, i + 1, 0) : finishSet();
+  const finishSet = () => { const all = COURSES.flatMap(c => c.sets), next = all[all.indexOf(set) + 1]; if (courseOf(set) && next) keep(next, 0, 0); up(set); };
   on('#next', forward);
   const my = turn, box = app.querySelector('.board-box');
   const cells = () => { const el = app.querySelector('.cells'); if (el) el.innerHTML = [...word].map((h, n) => `<span class="cell" aria-current="${n === c}">${mini(h, n < c ? '#20264f' : '#dcdce2')}</span>`).join(''); };
