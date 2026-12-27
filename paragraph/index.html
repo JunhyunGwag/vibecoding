@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>뚝딱뚝딱 문단 나누기</title>
+<meta name="claude:search" content="짧은 글을 가위로 잘라 문단을 나누는 어린이 국어 웹앱. 시간, 장소, 일어난 일 중 무엇이 바뀌는지 보고 문장 사이의 가위를 누르면 종이가 갈라진다. 배우기, 문단 나누기, 학습 기록으로 이루어져 있다. 노란 바탕에 다람쥐와 큰 글씨가 나오는 문단 구분 연습.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+:root{color-scheme:light;--sun:#ffc92e;--sun-deep:#f2ad00;--ink:#20264f;--paper:#fffdf6;--soft:#fff0bd;--coral:#d93a26;--good:#176b45}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sun);color:var(--ink);font:18px/1.5 "Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+h1,h2,button{font-family:"Jua","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:400}
+h1,h2,p{margin:0}
+button{font-size:20px;color:inherit;border:0;border-radius:14px;padding:10px 18px;min-height:48px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid var(--coral);outline-offset:3px}
+.main{background:var(--ink);color:#fff}
+.plain{background:var(--paper);box-shadow:inset 0 0 0 2px var(--ink)}
+.big{font-size:26px;padding:12px 36px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.wrap{width:min(1180px,100% - 32px);margin-inline:auto}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+.bar{display:flex;align-items:center;gap:12px;padding:12px 0}
+.bar h1{font-size:26px;flex:1}
+.page{min-height:100vh;min-height:100dvh;padding-bottom:32px;display:flex;flex-direction:column}
+
+/* 첫 화면 */
+.top{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:24px;padding-top:20px}
+.top h1{font-size:clamp(40px,6vw,68px);line-height:1.08;align-self:center}
+.top svg{display:block;width:100%;max-height:38vh}
+.menu{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-content:center;padding-block:12px}
+.menu.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.menu button{background:var(--soft);border-radius:26px;padding:22px 16px;font-size:clamp(26px,3vw,38px);line-height:1.2;display:grid;justify-items:center;align-content:center;gap:14px;box-shadow:0 8px 0 var(--sun-deep)}
+.menu.four button{min-height:min(52vh,380px)}
+.menu svg{width:min(100%,150px);height:auto}
+.menu.four svg{width:min(100%,190px)}
+.menu small{display:block;font-size:19px;margin-top:4px}
+
+/* 글 나누기 */
+.work{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(260px,1fr);gap:28px;align-items:start;padding-bottom:28px}
+.sheet{display:grid;gap:0}
+.part{background:var(--paper);padding:14px 26px;transition:margin .3s}
+.part:first-child{border-radius:22px 22px 0 0;padding-top:20px}
+.part:last-child{border-radius:0 0 22px 22px;padding-bottom:20px;box-shadow:0 8px 0 var(--sun-deep)}
+.part:only-child{border-radius:22px}
+.part+.part{margin-top:30px}
+/* 잘린 자리는 톱니 모양 */
+.part:not(:last-child){padding-bottom:24px;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),95% 100%,90% calc(100% - 10px),85% 100%,80% calc(100% - 10px),75% 100%,70% calc(100% - 10px),65% 100%,60% calc(100% - 10px),55% 100%,50% calc(100% - 10px),45% 100%,40% calc(100% - 10px),35% 100%,30% calc(100% - 10px),25% 100%,20% calc(100% - 10px),15% 100%,10% calc(100% - 10px),5% 100%,0 calc(100% - 10px))}
+.part.new{animation:cut .45s}
+.line{display:block;width:100%;background:none;border-radius:10px;text-align:left;font:clamp(22px,3vw,36px)/1.4 "Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:700;padding:6px 10px;min-height:48px}
+.line.now{background:var(--soft)}
+.line mark,.para mark{background:none;color:inherit}
+.line mark.on,.para mark{background:var(--sun);border-radius:6px;padding:0 6px;margin:0 -2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.gap{display:flex;align-items:center;gap:10px;width:100%;background:none;padding:0 6px;min-height:46px}
+.gap::before,.gap::after{content:"";flex:1;border-top:3px dashed #b9bccd}
+.gap svg{flex:none;width:44px;height:44px;padding:9px;border-radius:50%;background:var(--ink);color:#fff}
+@media(hover:hover){.gap:hover::before,.gap:hover::after{border-color:var(--coral)}.gap:hover svg{background:var(--coral)}}
+.gap.ask::before,.gap.ask::after{border-color:var(--coral)}.gap.ask svg{background:var(--coral)}
+.gap.stay::before,.gap.stay::after{border-color:transparent}.gap.stay svg{display:none}
+.gap.stay span{display:block}.gap span{display:none;font-size:18px;color:#4a5080}
+.gap.no{animation:shake .4s}
+.label{display:inline-block;background:var(--ink);color:#fff;font:20px "Jua",sans-serif;border-radius:10px;padding:4px 14px;margin-bottom:6px}
+.para{font-size:clamp(22px,2.8vw,33px);line-height:1.6;font-weight:700;text-indent:1em;padding:0 4px}
+.side{display:grid;gap:18px;justify-items:start;position:sticky;top:12px}
+.picks{display:flex;flex-wrap:wrap;gap:8px}
+.pick{background:var(--soft);min-width:48px;font-size:24px;padding:4px 10px}
+.pick[aria-current=true]{background:var(--ink);color:#fff}
+.pick.done:not([aria-current=true]){box-shadow:inset 0 -5px 0 var(--good)}
+.say{font:clamp(24px,2.6vw,32px)/1.35 "Jua",sans-serif;min-height:4em;display:flex;align-items:center}
+.say.bad{color:#a32313}
+.left{display:flex;align-items:center;gap:8px;font:22px "Jua",sans-serif}
+.left svg{width:38px;height:38px;padding:7px;border-radius:50%;background:var(--ink);color:#fff}
+.left svg.used{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);opacity:.45}
+.why{display:grid;gap:10px;width:100%}.why[hidden]{display:none}
+.why button{display:flex;align-items:center;gap:14px;background:var(--paper);font-size:26px;text-align:left;box-shadow:0 5px 0 var(--sun-deep);padding:8px 16px}
+.why svg{width:64px;height:auto}
+.scene{width:100%;height:auto;display:block}
+.shift{display:grid;gap:8px;width:100%;max-width:340px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tabs button{background:var(--soft)}.tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+
+/* 학습 기록 */
+.log{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding-top:12px}
+.log section{background:var(--paper);border-radius:22px;padding:22px 26px;display:grid;gap:14px;align-content:start}
+.log h2{font-size:26px}
+.meter{display:grid;grid-template-columns:5.2em minmax(0,1fr) 2.4em;gap:12px;align-items:center;font:20px "Jua",sans-serif}
+.meter i{height:24px;background:var(--soft);border-radius:12px;overflow:hidden}
+.meter u{display:block;height:100%;background:var(--ink)}
+.meter span:last-child{text-align:right}
+.again{display:grid;gap:10px}.again button{background:var(--soft);text-align:left}
+dialog{border:0;border-radius:22px;padding:28px;width:min(440px,calc(100% - 32px));color:var(--ink);background:var(--paper)}
+dialog::backdrop{background:rgba(32,38,79,.6)}
+dialog h2{font-size:26px;margin-bottom:18px}
+
+@keyframes cut{0%{transform:translateY(-30px) rotate(0)}50%{transform:translateY(6px) rotate(.8deg)}100%{transform:none}}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@media(max-width:860px){
+  .work{grid-template-columns:minmax(0,1fr);gap:12px}
+  .side{order:-1;gap:10px;background:var(--sun);z-index:2;padding-bottom:10px;top:0}
+  .side .scene,.shift{max-width:200px}
+  .say{min-height:2.7em;font-size:23px;width:100%}
+  .why{grid-template-columns:repeat(3,minmax(0,1fr))}.why button{display:grid;justify-items:center;text-align:center;font-size:19px;gap:4px;padding:8px 6px}
+  .why:not([hidden])~.act{display:none}
+  .part{padding-inline:12px}
+  .menu.four{grid-template-columns:repeat(2,minmax(0,1fr))}.menu.four button{min-height:200px}
+  .bar h1{font-size:21px}.bar button{font-size:18px;padding:8px 12px}
+}
+@media(max-width:600px){
+  .top{grid-template-columns:minmax(0,1fr);gap:6px}.top h1{text-align:center}.top svg{max-height:30vh}
+  .menu:not(.four){grid-template-columns:minmax(0,1fr);gap:16px}
+  .menu:not(.four) button{grid-template-columns:90px minmax(0,1fr);justify-items:start;text-align:left;align-items:center;padding:12px 20px}
+  .log{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="live" class="sr" aria-live="polite"></div>
+<dialog id="ask-wipe" aria-labelledby="wipe-title"><h2 id="wipe-title">이 기기의 학습 기록을 모두 지울까요?</h2><div class="row"><button class="main" id="wipe-yes">지우기</button><button class="plain" id="wipe-no">그대로 두기</button></div></dialog>
+<script>
+/* 글 자료. 글을 바꾸거나 더하려면 여기만 고치면 된다.
+   parts: 문단 목록. tag는 그 문단을 가리키는 짧은 이름, s는 문장이고 [ ]는 바뀐 것을 알려 주는 말이다.
+   규칙 1. 문단이 바뀌는 곳마다 시간, 장소, 일어난 일 가운데 하나를 알리는 말이 첫 문장에 있어야 한다.
+   규칙 2. 문단 안에서는 시간, 장소, 일어난 일이 바뀌면 안 된다.
+   섞어서(mix)는 바뀐 까닭을 why에, 앞뒤 이름을 from과 to에 적는다. */
+const TEXTS = {
+  time: [
+    { title: '우리 교실', parts: [
+      { tag: '아침', s: ['[아침에] 교실 문을 열었다.', '친구들이 반갑게 인사했다.'] },
+      { tag: '점심시간', s: ['[점심시간에] 교실에서 밥을 먹었다.', '반찬으로 돈가스가 나왔다.'] }] },
+    { title: '눈사람', parts: [
+      { tag: '낮', s: ['[낮에] 마당에서 눈사람을 만들었다.', '당근으로 코도 붙였다.'] },
+      { tag: '밤', s: ['[밤에] 마당에 눈이 또 내렸다.', '눈사람이 더 뚱뚱해졌다.'] }] },
+    { title: '강낭콩 화분', parts: [
+      { tag: '월요일', s: ['[월요일에] 화분에 강낭콩을 심었다.', '흙을 덮고 물도 주었다.'] },
+      { tag: '일주일 뒤', s: ['[일주일 뒤에] 화분에서 싹이 나왔다.', '싹은 작고 연두색이었다.'] }] },
+    { title: '집에서 보낸 일요일', parts: [
+      { tag: '아침', s: ['[아침에] 늦잠을 잤다.', '이불 속이 참 따뜻했다.'] },
+      { tag: '점심때', s: ['[점심때] 떡볶이를 만들었다.', '매워서 물을 두 컵이나 마셨다.'] },
+      { tag: '저녁', s: ['[저녁에] 가족과 윷놀이를 했다.', '내가 두 번이나 이겼다.'] }] },
+    { title: '학교 앞 은행나무', parts: [
+      { tag: '봄', s: ['[봄에] 나무에 새잎이 돋았다.', '잎은 작고 부드러웠다.'] },
+      { tag: '여름', s: ['[여름에] 잎이 크고 진해졌다.', '나무 밑에 넓은 그늘이 생겼다.'] },
+      { tag: '가을', s: ['[가을에] 잎이 노랗게 물들었다.', '바람이 불면 잎이 떨어졌다.'] }] },
+    { title: '우리 집 고양이', parts: [
+      { tag: '아침', s: ['[아침에] 고양이가 밥을 먹었다.', '그릇을 깨끗이 비웠다.'] },
+      { tag: '낮', s: ['[낮에] 고양이가 잠을 잤다.', '코 고는 소리도 들렸다.'] },
+      { tag: '밤', s: ['[밤에] 고양이가 공놀이를 했다.', '공을 굴리며 신나게 뛰었다.'] }] }
+  ],
+  place: [
+    { title: '교실과 운동장', parts: [
+      { tag: '교실', s: ['[교실에서] 그림을 그렸다.', '나는 파란 바다를 그렸다.'] },
+      { tag: '운동장', s: ['[운동장에서] 공을 찼다.', '공이 골대로 쏙 들어갔다.'] }] },
+    { title: '도서관과 빵집', parts: [
+      { tag: '도서관', s: ['[도서관에서] 책을 골랐다.', '공룡 책이 가장 재미있어 보였다.'] },
+      { tag: '빵집', s: ['[빵집에서] 크림빵을 샀다.', '빵 냄새가 정말 고소했다.'] }] },
+    { title: '바다 여행', parts: [
+      { tag: '모래밭', s: ['[모래밭에서] 모래성을 쌓았다.', '조개껍데기로 문도 만들었다.'] },
+      { tag: '배 위', s: ['[배 위에서] 갈매기를 보았다.', '나는 갈매기에게 손을 흔들었다.'] }] },
+    { title: '동물원', parts: [
+      { tag: '코끼리 마을', s: ['[코끼리 마을에서] 코끼리를 보았다.', '코끼리는 긴 코로 풀을 먹었다.'] },
+      { tag: '펭귄 마을', s: ['[펭귄 마을에서] 펭귄을 보았다.', '펭귄들이 뒤뚱뒤뚱 걸었다.'] },
+      { tag: '원숭이 마을', s: ['[원숭이 마을에서] 원숭이를 보았다.', '원숭이가 나무에 매달려 있었다.'] }] },
+    { title: '시장 구경', parts: [
+      { tag: '과일 가게', s: ['[과일 가게에서] 사과를 샀다.', '사과가 빨갛고 반질반질했다.'] },
+      { tag: '생선 가게', s: ['[생선 가게에서] 고등어를 샀다.', '고등어는 아주 싱싱했다.'] },
+      { tag: '떡집', s: ['[떡집에서] 인절미를 샀다.', '콩고물이 듬뿍 묻어 있었다.'] }] },
+    { title: '할머니 댁', parts: [
+      { tag: '마당', s: ['[마당에서] 강아지와 놀았다.', '강아지가 꼬리를 흔들었다.'] },
+      { tag: '부엌', s: ['[부엌에서] 할머니를 도와드렸다.', '나는 콩나물을 다듬었다.'] },
+      { tag: '뒷산', s: ['[뒷산에서] 밤을 주웠다.', '밤송이에 찔려 손이 따가웠다.'] }] }
+  ],
+  event: [
+    { title: '축구를 하다가', parts: [
+      { tag: '축구', s: ['운동장에서 친구들과 축구를 했다.', '나는 골을 한 번 넣었다.'] },
+      { tag: '소나기', s: ['[갑자기 소나기가 쏟아졌다.]', '모두 옷이 흠뻑 젖었다.'] }] },
+    { title: '교실에 온 손님', parts: [
+      { tag: '종이접기', s: ['교실에서 종이접기를 했다.', '나는 종이배를 접었다.'] },
+      { tag: '참새', s: ['[갑자기 참새가 날아들었다.]', '참새는 교실을 빙빙 돌았다.'] }] },
+    { title: '깜깜한 거실', parts: [
+      { tag: '영화 보기', s: ['거실에서 가족과 영화를 보았다.', '영화는 아주 재미있었다.'] },
+      { tag: '꺼진 불', s: ['[그런데 불이 모두 꺼졌다.]', '집 안이 깜깜해서 무서웠다.'] }] },
+    { title: '놀이터', parts: [
+      { tag: '그네 타기', s: ['놀이터에서 그네를 탔다.', '그네가 높이 올라갔다.'] },
+      { tag: '넘어진 동생', s: ['[그런데 동생이 넘어졌다.]', '동생 무릎에서 피가 났다.'] },
+      { tag: '큰 개', s: ['[갑자기 큰 개가 나타났다.]', '개는 우리를 보고 멍멍 짖었다.'] }] },
+    { title: '샌드위치 만들기', parts: [
+      { tag: '샌드위치', s: ['교실에서 샌드위치를 만들었다.', '빵에 딸기잼을 발랐다.'] },
+      { tag: '쏟아진 우유', s: ['[그런데 우유가 쏟아졌다.]', '책상이 하얗게 젖었다.'] },
+      { tag: '비상벨', s: ['[갑자기 비상벨이 울렸다.]', '큰 소리에 모두 깜짝 놀랐다.'] }] },
+    { title: '캠핑', parts: [
+      { tag: '고기 굽기', s: ['텐트 앞에서 고기를 구웠다.', '지글지글 맛있는 소리가 났다.'] },
+      { tag: '고양이', s: ['[갑자기 고양이가 나타났다.]', '고양이는 우리를 빤히 바라보았다.'] },
+      { tag: '센 바람', s: ['[그런데 바람이 세게 불었다.]', '내 모자가 휙 날아갔다.'] }] }
+  ],
+  mix: [
+    { title: '우리 집 마당', parts: [
+      { tag: '아침 줄넘기', s: ['[아침에] 마당에서 줄넘기를 했다.', '오십 번이나 넘었다.'] },
+      { tag: '저녁 별 보기', why: 'time', from: '아침', to: '저녁', s: ['[저녁에] 마당에서 별을 보았다.', '별이 반짝반짝 빛났다.'] },
+      { tag: '개 짖는 소리', why: 'event', from: '별 보기', to: '개 짖는 소리', s: ['[갑자기 개가 크게 짖었다.]', '나는 놀라서 넘어질 뻔했다.'] }] },
+    { title: '연날리기', parts: [
+      { tag: '교실', s: ['[교실에서] 노래를 불렀다.', '선생님이 피아노를 치셨다.'] },
+      { tag: '연날리기', why: 'place', from: '교실', to: '운동장', s: ['[운동장에서] 연을 날렸다.', '연이 높이 올라갔다.'] },
+      { tag: '끊어진 연줄', why: 'event', from: '연날리기', to: '끊어진 연줄', s: ['[갑자기 연줄이 뚝 끊어졌다.]', '연은 멀리 날아가 버렸다.'] }] },
+    { title: '빵 굽기', parts: [
+      { tag: '빵 굽기', s: ['부엌에서 이모와 빵을 구웠다.', '반죽에 초콜릿도 넣었다.'] },
+      { tag: '타 버린 빵', why: 'event', from: '빵 굽기', to: '타 버린 빵', s: ['[그런데 빵이 까맣게 탔다.]', '부엌에 탄 냄새가 가득했다.'] },
+      { tag: '다음 날', why: 'time', from: '오늘', to: '다음 날', s: ['[다음 날] 부엌에서 빵을 또 구웠다.', '노릇노릇 잘 익었다.'] }] },
+    { title: '만두', parts: [
+      { tag: '토요일', s: ['[토요일에] 집에서 만두를 빚었다.', '내 만두는 별 모양이었다.'] },
+      { tag: '일요일', why: 'time', from: '토요일', to: '일요일', s: ['[일요일에] 집에서 만두를 먹었다.', '속이 꽉 차서 맛있었다.'] },
+      { tag: '놀이터', why: 'place', from: '집', to: '놀이터', s: ['[놀이터에서] 미끄럼틀을 탔다.', '쌩쌩 내려오니 신났다.'] }] },
+    { title: '봉숭아 씨앗', parts: [
+      { tag: '학교', s: ['[학교에서] 봉숭아 씨앗을 받았다.', '씨앗은 작고 동글동글했다.'] },
+      { tag: '집', why: 'place', from: '학교', to: '집', s: ['[집에서] 화분에 씨앗을 심었다.', '흙을 살살 덮어 주었다.'] },
+      { tag: '두 달 뒤', why: 'time', from: '씨앗을 심은 날', to: '두 달 뒤', s: ['[두 달 뒤에] 화분에 꽃이 피었다.', '꽃은 예쁜 분홍색이었다.'] }] },
+    { title: '자전거', parts: [
+      { tag: '자전거 타기', s: ['공원에서 자전거를 탔다.', '바람이 시원했다.'] },
+      { tag: '터진 바퀴', why: 'event', from: '자전거 타기', to: '터진 바퀴', s: ['[갑자기 자전거 바퀴가 터졌다.]', '펑 소리에 깜짝 놀랐다.'] },
+      { tag: '자전거 가게', why: 'place', from: '공원', to: '자전거 가게', s: ['[자전거 가게에서] 바퀴를 고쳤다.', '아저씨가 새 바퀴를 끼워 주셨다.'] }] }
+  ]
+};
+const LESSONS = [
+  { kind: 'time', intro: '아침 이야기 다음에 밤 이야기가 나와요. 가위를 눌러요.', parts: [
+    { tag: '아침', s: ['[아침에] 해가 떴다.', '새들이 짹짹 노래했다.'] }, { tag: '밤', s: ['[밤에] 달이 떴다.', '부엉이가 부엉부엉 울었다.'] }] },
+  { kind: 'place', intro: '바다 이야기 다음에 숲 이야기가 나와요. 가위를 눌러요.', parts: [
+    { tag: '바다', s: ['[바다에서] 물고기를 보았다.', '물고기가 헤엄을 쳤다.'] }, { tag: '숲', s: ['[숲에서] 다람쥐를 보았다.', '다람쥐가 도토리를 먹었다.'] }] },
+  { kind: 'event', intro: '산책을 하다가 새로운 일이 일어나요. 가위를 눌러요.', parts: [
+    { tag: '풍선 산책', s: ['공원에서 풍선을 들고 걸었다.', '풍선은 빨간색이었다.'] }, { tag: '터진 풍선', s: ['[갑자기 풍선이 펑 터졌다.]', '나는 깜짝 놀라 눈물이 났다.'] }] }
+];
+const KIND = { time: '시간', place: '장소', event: '일어난 일', mix: '섞어서' };
+</script>
+<script>
+{
+'use strict';
+const app = document.getElementById('app'), live = document.getElementById('live');
+
+// ---------- 기록: 이 기기의 브라우저에만 저장 ----------
+const KEY = 'mundan.v1';
+const fresh = () => ({ done: {}, miss: {}, days: {}, voice: true });
+let store = fresh();
+try { store = { ...store, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const idOf = (kind, i) => `${kind}-${i}`;
+const doneIn = kind => TEXTS[kind].filter((_, i) => store.done[idOf(kind, i)]).length;
+
+// ---------- 소리 ----------
+let voice = null, talk = 0;
+const findVoice = () => { voice = (window.speechSynthesis?.getVoices() || []).find(v => v.lang.startsWith('ko')) || null; };
+findVoice(); window.speechSynthesis?.addEventListener?.('voiceschanged', findVoice);
+const hush = () => { talk++; window.speechSynthesis?.cancel?.(); app.querySelectorAll('.now').forEach(e => e.classList.remove('now')); };
+function speak(list, force) {
+  hush();
+  if (!window.speechSynthesis || !(store.voice || force)) return;
+  const my = talk;
+  try {
+    [].concat(list).forEach(x => {
+      const u = new SpeechSynthesisUtterance(x.text || x);
+      u.lang = 'ko-KR'; u.rate = .85; if (voice) u.voice = voice;
+      if (x.el) { u.onstart = () => my === talk && x.el.classList.add('now'); u.onend = () => x.el.classList.remove('now'); }
+      speechSynthesis.speak(u);
+    });
+  } catch {}
+}
+let audio;
+function beep(...notes) {
+  if (!store.voice) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
+    notes.forEach(([f, at, len = .14, type = 'triangle']) => {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+      o.type = type; o.frequency.value = f; g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
+    });
+  } catch {}
+}
+const snip = () => beep([1500, 0, .05, 'square'], [1100, .08, .05, 'square'], [660, .2], [880, .3, .2]);
+const wrong = () => beep([190, 0, .18, 'sine']);
+const cheer = () => beep([523, 0], [659, .1], [784, .2], [1047, .3, .3]);
+
+// ---------- 말 ----------
+const bare = t => t.replace(/[\[\]]/g, '');
+const show = (t, on) => t.replace('[', `<mark${on ? ' class="on"' : ''}>`).replace(']', '</mark>');
+const ro = w => { const j = (w.charCodeAt(w.length - 1) - 0xAC00) % 28; return w + (j === 0 || j === 8 ? '로' : '으로'); };
+const change = { time: '시간이 바뀌었어요.', place: '장소가 바뀌었어요.', event: '새로운 일이 일어났어요.' };
+
+// ---------- 그림 ----------
+const SC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3.2"/><circle cx="6" cy="18" r="3.2"/><path d="M8.8 7.8L21 18M8.8 16.2L21 6"/></svg>';
+const art = (l, r) => `<svg class="scene" viewBox="0 0 220 150" aria-hidden="true"><defs><clipPath id="ca"><rect width="104" height="150" rx="16"/></clipPath><clipPath id="cb"><rect x="116" width="104" height="150" rx="16"/></clipPath></defs><g clip-path="url(#ca)">${l}</g><g clip-path="url(#cb)"><g transform="translate(116 0)">${r}</g></g></svg>`;
+const tree = (x, y, c) => `<path d="M${x - 5} ${y}h10v34h-10z" fill="#8a5a34"/><path d="M${x} ${y - 62}C${x + 40} ${y - 50} ${x + 36} ${y + 10} ${x} ${y + 8}C${x - 36} ${y + 10} ${x - 40} ${y - 50} ${x} ${y - 62}Z" fill="${c}"/>`;
+const balloon = '<path d="M54 74Q46 100 56 126" fill="none" stroke="#20264f" stroke-width="2.5"/>';
+const ART = {
+  time: art('<rect width="104" height="150" fill="#9bd5f0"/><circle cx="52" cy="62" r="25" fill="#ffc92e"/><path d="M52 22V10M80 34L89 25M24 34L15 25M92 62h9M12 62H3" stroke="#ffc92e" stroke-width="7" stroke-linecap="round"/><path d="M0 116Q50 92 104 114V150H0Z" fill="#6bb35a"/>',
+    '<rect width="104" height="150" fill="#2b3270"/><path d="M62 30A30 30 0 1 0 84 80A25 25 0 1 1 62 30Z" fill="#ffe58a"/><g fill="#fff"><circle cx="20" cy="28" r="3"/><circle cx="88" cy="30" r="3"/><circle cx="16" cy="92" r="2.5"/></g><path d="M0 116Q50 92 104 114V150H0Z" fill="#1f5a4a"/>'),
+  place: art('<rect width="104" height="150" fill="#c3e9f5"/><path d="M0 62Q13 52 26 62T52 62T78 62T104 62V150H0Z" fill="#2f8fc4"/><path d="M34 98Q54 78 74 98L88 86V112L74 100Q54 120 34 98Z" fill="#ff8a5c"/><circle cx="46" cy="96" r="3" fill="#20264f"/>',
+    '<rect width="104" height="150" fill="#dff0c0"/><path d="M0 108H104V150H0Z" fill="#8abf5d"/>' + tree(30, 92, '#2f7d4a') + tree(76, 100, '#3f9a55')),
+  event: art('<rect width="104" height="150" fill="#c3e9f5"/><path d="M0 122H104V150H0Z" fill="#8abf5d"/>' + balloon + '<ellipse cx="54" cy="44" rx="27" ry="31" fill="#d93a26"/><path d="M48 80L54 73L60 80Z" fill="#a82617"/><path d="M40 30Q44 22 52 21" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/>',
+    '<rect width="104" height="150" fill="#ffd9cc"/><path d="M0 122H104V150H0Z" fill="#8abf5d"/>' + balloon + '<path d="M54 6L62 28L82 16L76 38L100 44L77 54L86 76L63 66L54 88L46 66L22 76L31 54L8 44L32 38L26 16L46 28Z" fill="#ffc92e" stroke="#d93a26" stroke-width="5" stroke-linejoin="round"/>')
+};
+ART.mix = '<svg viewBox="0 0 220 150" aria-hidden="true"><g transform="rotate(-10 60 80)"><rect x="18" y="26" width="84" height="104" rx="14" fill="#9bd5f0"/><circle cx="60" cy="76" r="24" fill="#ffc92e"/></g><g transform="rotate(10 160 80)"><rect x="118" y="26" width="84" height="104" rx="14" fill="#ffd9cc"/><ellipse cx="160" cy="70" rx="21" ry="25" fill="#d93a26"/><path d="M160 96V118" stroke="#20264f" stroke-width="3"/></g><rect x="68" y="16" width="84" height="116" rx="14" fill="#dff0c0"/>' + tree(110, 92, '#2f7d4a') + '</svg>';
+const PAPER = '<svg viewBox="0 0 220 150" aria-hidden="true"><path d="M36 8H184V62L172 70L160 62L148 70L136 62L124 70L112 62L100 70L88 62L76 70L64 62L52 70L36 62Z" fill="#fffdf6"/><path d="M36 92L52 100L64 92L76 100L88 92L100 100L112 92L124 100L136 92L148 100L160 92L172 100L184 92V144H36Z" fill="#fffdf6"/><path d="M54 24H166M54 42H140M54 114H166M54 130H130" stroke="#20264f" stroke-width="7" stroke-linecap="round"/></svg>';
+const BOOK = '<svg viewBox="0 0 220 150" aria-hidden="true"><path d="M110 34Q70 10 20 22V128Q70 116 110 140Q150 116 200 128V22Q150 10 110 34Z" fill="#fffdf6" stroke="#20264f" stroke-width="7" stroke-linejoin="round"/><path d="M110 34V138" stroke="#20264f" stroke-width="5"/><circle cx="64" cy="70" r="19" fill="#ffc92e"/><path d="M160 48A22 22 0 1 0 174 88A19 19 0 1 1 160 48Z" fill="#2b3270"/></svg>';
+const CHART = '<svg viewBox="0 0 220 150" aria-hidden="true"><rect x="40" y="6" width="140" height="138" rx="12" fill="#fffdf6"/><rect x="60" y="88" width="24" height="40" rx="5" fill="#ffc92e"/><rect x="98" y="62" width="24" height="66" rx="5" fill="#d93a26"/><rect x="136" y="30" width="24" height="98" rx="5" fill="#20264f"/></svg>';
+/* 가위를 든 다람쥐 */
+const HERO = `<svg viewBox="0 0 560 330" aria-hidden="true"><path d="M0 330V290Q140 250 290 290T560 276V330Z" fill="#f2ad00"/>
+<path d="M150 292C70 300 34 232 62 168C82 120 60 96 78 66C104 24 176 40 178 100C180 146 146 160 152 208Z" fill="#a85a2a"/><path d="M142 268C92 270 74 226 92 178C108 136 92 106 108 84C126 64 150 82 146 112C142 146 122 164 134 214Z" fill="#c97a42"/>
+<path d="M146 190C146 146 250 146 252 196C262 240 254 296 200 298C144 298 138 240 146 190Z" fill="#b9652f"/><path d="M172 208C174 180 232 180 232 212C238 250 230 290 204 290C174 290 168 246 172 208Z" fill="#ffe9cf"/>
+<path d="M150 84L146 36L182 62ZM242 84L252 36L214 62Z" fill="#b9652f"/><path d="M130 122C130 76 166 58 198 58C234 58 266 80 266 122C266 160 234 176 198 176C162 176 130 158 130 122Z" fill="#c97036"/><path d="M160 140C162 116 236 116 238 140C240 164 220 176 199 176C178 176 158 164 160 140Z" fill="#ffe9cf"/>
+<circle cx="168" cy="112" r="11" fill="#20264f"/><circle cx="230" cy="112" r="11" fill="#20264f"/><circle cx="172" cy="108" r="4" fill="#fff"/><circle cx="234" cy="108" r="4" fill="#fff"/><path d="M190 130H208L199 140Z" fill="#20264f"/><path d="M199 140Q199 152 186 152M199 140Q199 152 212 152" fill="none" stroke="#20264f" stroke-width="4" stroke-linecap="round"/><circle cx="150" cy="136" r="9" fill="#f3a183"/><circle cx="248" cy="136" r="9" fill="#f3a183"/>
+<g><path d="M330 34H532V136L516 146L500 136L484 146L468 136L452 146L436 136L420 146L404 136L388 146L372 136L356 146L330 136Z" fill="#fffdf6"/><path d="M330 178L356 188L372 178L388 188L404 178L420 188L436 178L452 188L468 178L484 188L500 178L516 188L532 178V272H330Z" fill="#fffdf6"/><path d="M356 64H506M356 90H506M356 114H450M382 214H506M356 238H470" stroke="#20264f" stroke-width="9" stroke-linecap="round"/></g>
+<g stroke-linecap="round"><path d="M306 172L420 148M306 152L420 176" stroke="#7f879f" stroke-width="13"/><circle cx="288" cy="142" r="17" fill="none" stroke="#d93a26" stroke-width="11"/><circle cx="288" cy="184" r="17" fill="none" stroke="#d93a26" stroke-width="11"/><circle cx="363" cy="162" r="5" fill="#20264f"/></g>
+<path d="M236 210Q262 214 282 188" fill="none" stroke="#b9652f" stroke-width="24" stroke-linecap="round"/><path d="M176 298Q160 286 146 298ZM258 298Q242 284 222 298Z" fill="#8f4a1f"/></svg>`;
+
+// ---------- 화면 ----------
+const on = (sel, f) => app.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => f(el)));
+const bar = (title, back = '뒤로', extra = '') => `<div class="bar"><button class="plain" id="back">${back}</button><h1>${title}</h1>${extra}</div>`;
+const soundButton = () => `<button class="plain" id="sound">${store.voice ? '소리 켜짐' : '소리 꺼짐'}</button>`;
+const bindSound = () => on('#sound', el => { store.voice = !store.voice; save(); if (!store.voice) hush(); el.textContent = store.voice ? '소리 켜짐' : '소리 꺼짐'; });
+const page = html => { hush(); app.innerHTML = html; scrollTo(0, 0); bindSound(); };
+
+function home() {
+  page(`<div class="wrap page"><div class="top"><h1>뚝딱뚝딱<br>문단 나누기</h1>${HERO}</div>
+    <nav class="menu"><button data-go="lesson">${BOOK}배우기</button><button data-go="kinds">${PAPER}문단 나누기</button><button data-go="log">${CHART}학습 기록</button></nav></div>`);
+  on('[data-go]', el => ({ lesson: () => cutter({ lesson: 0 }), kinds, log })[el.dataset.go]());
+}
+
+function kinds() {
+  page(`<div class="wrap page">${bar('무엇이 바뀌는 글을 나눌까요?', '처음으로')}<nav class="menu four">${Object.keys(TEXTS).map(k =>
+    `<button data-k="${k}">${ART[k]}<span>${KIND[k]}<small>${TEXTS[k].length}편 중 ${doneIn(k)}편 했어요</small></span></button>`).join('')}</nav></div>`);
+  on('#back', home);
+  on('[data-k]', el => { const k = el.dataset.k, n = TEXTS[k].findIndex((_, i) => !store.done[idOf(k, i)]); cutter({ kind: k, i: Math.max(0, n) }); });
+}
+
+/* 문장 사이의 가위를 눌러 글을 나누는 화면. 배우기와 문단 나누기가 함께 쓴다. */
+function cutter({ kind, i = 0, lesson = null }) {
+  const isLesson = lesson !== null, text = isLesson ? LESSONS[lesson] : TEXTS[kind][i], topic = isLesson ? text.kind : kind;
+  const lines = text.parts.flatMap((p, n) => p.s.map((t, k) => ({ t, part: n, first: k === 0 && n > 0 })));
+  const total = text.parts.length - 1, cuts = new Set(), stay = new Set(), lit = new Set();
+  let asking = 0, missed = 0, newest = -1;
+  const whyOf = p => p.why || topic;
+
+  page(`<div class="wrap">${bar(isLesson ? '배우기' : `${KIND[kind]}: ${text.title}`, isLesson ? '처음으로' : '뒤로', soundButton())}
+    <div class="work"><div class="sheet"></div><div class="side">
+      ${isLesson ? `<div class="tabs">${LESSONS.map((l, n) => `<button data-l="${n}" aria-pressed="${n === lesson}">${KIND[l.kind]}</button>`).join('')}</div><div class="shift">${ART[topic]}</div>`
+        : `<div class="picks">${TEXTS[kind].map((t, n) => `<button class="pick ${store.done[idOf(kind, n)] ? 'done' : ''}" data-i="${n}" aria-current="${n === i}" aria-label="${n + 1}번 글 ${t.title}">${n + 1}</button>`).join('')}</div><div class="left"></div>`}
+      <p class="say"></p><div class="why" hidden></div><div class="row act"></div></div></div></div>`);
+  const sheet = app.querySelector('.sheet'), say = app.querySelector('.say'), why = app.querySelector('.why'), act = app.querySelector('.act'), left = app.querySelector('.left');
+  const tell = (t, bad, aloud = true) => { say.textContent = t; say.classList.toggle('bad', !!bad); live.textContent = t; if (aloud) speak(t); };
+  const over = () => cuts.size === total;
+
+  function draw() {
+    let html = '', part = [];
+    const close = at => { html += `<div class="part ${newest === at ? 'new' : ''}">${part.join('')}</div>`; part = []; };
+    if (over()) {
+      html = text.parts.map((p, n) => `<div class="part ${newest === n ? 'new' : ''}"><span class="label">${p.tag}</span><p class="para">${p.s.map(t => show(t, true)).join(' ')}</p></div>`).join('');
+    } else {
+      let start = 0;
+      lines.forEach((l, n) => {
+        if (n && cuts.has(n)) { close(start); start = l.part; }
+        else if (n && !(isLesson && !l.first)) part.push(`<button class="gap ${asking === n ? 'ask' : ''} ${stay.has(n) ? 'stay' : ''}" data-n="${n}" aria-label="${n}번째 문장과 ${n + 1}번째 문장 사이 자르기" ${stay.has(n) ? 'disabled' : ''}><span>같은 문단</span>${SC}</button>`);
+        part.push(`<button class="line" data-t="${n}" aria-label="${bare(l.t)} 소리 듣기">${show(l.t, isLesson || lit.has(n))}</button>`);
+      });
+      close(start);
+    }
+    sheet.innerHTML = html;
+    sheet.querySelectorAll('.gap').forEach(b => b.addEventListener('click', () => tap(+b.dataset.n)));
+    sheet.querySelectorAll('.line').forEach(b => b.addEventListener('click', () => speak({ text: bare(lines[+b.dataset.t].t), el: b }, true)));
+    if (left) left.innerHTML = over() ? '' : `${SC.repeat(total - cuts.size)}${SC.replace('<svg', '<svg class="used"').repeat(cuts.size)}<span>${total - cuts.size}번 잘라요</span>`;
+  }
+  const buttons = () => {
+    act.innerHTML = over()
+      ? `<button class="plain" id="redo">다시 하기</button><button class="main big" id="next">${isLesson ? (lesson < 2 ? '다음' : '문단 나누러 가기') : i + 1 < TEXTS[kind].length ? '다음 글' : '다 했어요'}</button>`
+      : `<button class="plain" id="hear">글 듣기</button>${isLesson ? '' : '<button class="plain" id="hint">힌트</button>'}`;
+    on('#redo', () => cutter({ kind, i, lesson }));
+    on('#next', () => isLesson ? (lesson < 2 ? cutter({ lesson: lesson + 1 }) : kinds()) : i + 1 < TEXTS[kind].length ? cutter({ kind, i: i + 1 }) : kinds());
+    on('#hear', () => speak([...sheet.querySelectorAll('.line')].map(el => ({ text: bare(lines[+el.dataset.t].t), el })), true));
+    on('#hint', () => {
+      const n = lines.findIndex((l, k) => l.first && !cuts.has(k));
+      if (asking) { asking = 0; why.hidden = true; }
+      lit.add(n); draw(); tell('노란 낱말을 읽어 보세요. 앞 이야기와 무엇이 달라졌나요?');
+    });
+  };
+
+  function tap(n) {
+    const l = lines[n];
+    if (asking) { asking = 0; why.hidden = true; }
+    if (!l.first) {
+      missed++; stay.add(n); draw(); wrong();
+      sheet.querySelector(`[data-n="${n}"]`)?.classList.add('no');
+      tell(`둘 다 '${text.parts[l.part].tag}' 이야기예요. 붙여 두어요.`, true); return;
+    }
+    if (topic !== 'mix') { cut(n); return; }
+    asking = n; lit.add(n); draw(); ask(n);
+  }
+  /* 섞어서: 무엇이 바뀌었는지까지 고른다 */
+  function ask(n) {
+    tell('잘 찾았어요! 무엇이 바뀌었나요?');
+    why.hidden = false;
+    why.innerHTML = ['time', 'place', 'event'].map(k => `<button data-w="${k}">${ART[k]}${KIND[k]}</button>`).join('');
+    why.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.w === whyOf(text.parts[lines[n].part])) { asking = 0; why.hidden = true; cut(n); return; }
+      missed++; wrong(); b.disabled = true; b.style.opacity = .4;
+      tell('노란 낱말을 다시 읽어 보세요.', true);
+    }));
+  }
+  function cut(n) {
+    const p = text.parts[lines[n].part], prev = text.parts[lines[n].part - 1];
+    cuts.add(n); lit.add(n); newest = lines[n].part; snip(); draw(); buttons();
+    const from = p.from || prev.tag, to = p.to || p.tag, msg = `'${from}'에서 '${ro(to).slice(0, to.length)}'${ro(to).slice(to.length)}! ${change[whyOf(p)]}`;
+    if (!over()) { tell(msg); return; }
+    const end = isLesson ? { time: '시간이 바뀌면', place: '장소가 바뀌면', event: '새로운 일이 일어나면' }[topic] + ' 새 문단을 시작해요.' : `문단이 ${total + 1}개예요.`;
+    tell(`${msg} ${end}`);
+    if (!isLesson) {
+      cheer();
+      const id = idOf(kind, i); store.done[id] = 1;
+      if (missed) store.miss[id] = missed; else delete store.miss[id];
+      store.days[today()] = (store.days[today()] || 0) + 1; save();
+      app.querySelector(`.pick[data-i="${i}"]`).classList.add('done');
+    }
+    app.querySelector('#next').focus({ preventScroll: true });
+  }
+
+  on('#back', isLesson ? home : kinds); on('[data-l]', el => cutter({ lesson: +el.dataset.l })); on('[data-i]', el => cutter({ kind, i: +el.dataset.i }));
+  draw(); buttons();
+  tell(isLesson ? text.intro : { time: '시간이 바뀌는 곳을 잘라요.', place: '장소가 바뀌는 곳을 잘라요.', event: '새로운 일이 일어나는 곳을 잘라요.', mix: '이야기가 바뀌는 곳을 잘라요.' }[kind]);
+}
+
+function log() {
+  const again = Object.entries(store.miss).sort((a, b) => b[1] - a[1]).map(([id]) => id.split('-')).filter(([k, i]) => TEXTS[k]?.[i]).slice(0, 5);
+  const days = Object.entries(store.days).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 5);
+  page(`<div class="wrap page">${bar('학습 기록', '처음으로')}<div class="log">
+    <section><h2>나눈 글</h2>${Object.keys(TEXTS).map(k => `<div class="meter"><span>${KIND[k]}</span><i><u style="width:${doneIn(k) / TEXTS[k].length * 100}%"></u></i><span>${doneIn(k)}/${TEXTS[k].length}</span></div>`).join('')}</section>
+    <section><h2>다시 해 볼 글</h2>${again.length ? `<div class="again">${again.map(([k, i]) => `<button data-k="${k}" data-n="${i}">${KIND[k]}: ${TEXTS[k][i].title}</button>`).join('')}</div>` : '<p>아직 없어요.</p>'}</section>
+    <section><h2>공부한 날</h2>${days.length ? days.map(([d, n]) => `<p>${+d.slice(5, 7)}월 ${+d.slice(8)}일에 ${n}편 나누었어요.</p>`).join('') : '<p>아직 없어요.</p>'}</section>
+    <section><h2>기록 지우기</h2><p>이 기기에 저장된 기록이 모두 사라져요.</p><div><button class="plain" id="wipe">기록 지우기</button></div></section></div></div>`);
+  on('#back', home); on('[data-n]', el => cutter({ kind: el.dataset.k, i: +el.dataset.n }));
+  on('#wipe', () => document.getElementById('ask-wipe').showModal());
+}
+document.getElementById('wipe-no').addEventListener('click', () => document.getElementById('ask-wipe').close());
+document.getElementById('wipe-yes').addEventListener('click', () => { store = { ...fresh(), voice: store.voice }; save(); document.getElementById('ask-wipe').close(); log(); });
+
+home();
+}
+</script>
+</body>
+</html>
