@@ -3,15 +3,37 @@
 const { glyph, judge } = Strokes, { COURSES, NAMES } = Content;
 const app = document.getElementById('app'), live = document.getElementById('live');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SETS = COURSES.flatMap(c => c.sets);
 const PICTURE = { 나무: '🌳', 오리: '🦆', 포도: '🍇', 바다: '🌊', 나비: '🦋', 토끼: '🐰', 사과: '🍎', 의자: '🪑', 돼지: '🐷', 카메라: '📷', 가방: '🎒', 연필: '✏️', 우산: '☂️', 신발: '👟', 수박: '🍉', 자동차: '🚗', 무지개: '🌈', 강아지: '🐶', 선생님: '🧑‍🏫', 운동장: '🏟️' };
 
-// ---------- 기록(이 기기에만 저장) ----------
-const KEY = 'charye.v1';
-let store = { done: {}, miss: {}, level: 'easy', voice: true, sound: true };
-try { store = { ...store, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
-const weak = () => Object.entries(store.miss).filter(e => e[1] >= 2).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e[0]);
+// ---------- 기록: 이 기기의 브라우저에만 저장하고 학생별로 나눈다 ----------
+const KEY = 'charye.v2', SEAT = 'charye.now';
+const read = (box, k) => { try { return JSON.parse(box().getItem(k)); } catch { return null; } };
+const write = (box, k, v) => { try { v === null ? box().removeItem(k) : box().setItem(k, JSON.stringify(v)); } catch {} };
+const local = () => localStorage, session = () => sessionStorage;
+let store = { students: {}, level: 'easy', voice: true, sound: true, ...read(local, KEY) };
+let me = null;
+const save = () => write(local, KEY, store);
+const blank = who => ({ ...who, done: {}, miss: {}, why: {}, days: {}, beaten: 0 });
+const seat = w => `${w.grade}-${w.cls}-${w.num}-${w.name}`;
+function enter(who) {
+  const id = seat(who);
+  if (!store.students[id]) {
+    store.students[id] = blank(who);
+    // 학생 구분이 없던 첫 버전의 기록은 처음 접속한 학생에게 옮긴다.
+    const old = read(local, 'charye.v1');
+    if (old) { Object.assign(store.students[id], { done: old.done || {}, miss: old.miss || {} }); write(local, 'charye.v1', null); }
+  }
+  me = store.students[id]; save(); write(session, SEAT, id);
+}
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function record(word, missed, finished = true) {
+  if (finished) me.done[word] = 1;
+  if (missed) me.miss[word] = (me.miss[word] || 0) + missed; else delete me.miss[word];
+  me.days[today()] = (me.days[today()] || 0) + 1; save();
+}
+const slip = type => { me.why[type] = (me.why[type] || 0) + 1; save(); };
+const weak = () => Object.entries(me.miss).filter(e => e[1] >= 2).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e[0]);
+const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // ---------- 소리 ----------
 const soundName = w => NAMES[w] || w;
@@ -138,8 +160,7 @@ function makeBoard(host, ch, opt) {
       setTimeout(() => bad.remove(), 660);
       if (misses >= (opt.patience ?? 1)) { show = true; marks(); }
       wrong();
-      let text = HINT[res.type](k + 1);
-      if (!opt.guide && res.type === 'shape') text = '글자 모양을 떠올리며 다시 써요.';
+      const text = HINT[res.type](k + 1);
       opt.onMiss?.(res.type, text);
     }
   };
@@ -179,44 +200,89 @@ function tell(text, bad, aloud = true) {
   if (aloud) speak(text);
 }
 
-function home() {
-  leave();
-  const again = weak();
-  const tile = s => {
-    const n = s.items.filter(i => store.done[i]).length;
-    return `<div class="set"><h3>${s.name}<span>${n ? `${n}/${s.items.length} 완성` : ''}</span></h3>
-      <p class="items">${s.items.map(i => store.done[i] ? `<b>${i}</b>` : i).join(' ')}</p>
-      <div class="row"><button class="plain" data-learn="${s.id}" aria-label="${s.name} 연습">연습</button><button class="main" data-play="${s.id}" aria-label="${s.name} 게임">게임</button></div></div>`;
-  };
-  const next = SETS.find(s => s.items.some(i => !store.done[i])) || SETS[0];
-  app.innerHTML = `<header class="wrap hero"><div class="hero-text"><h1>차례차례 한글</h1>
-      <p>회색 글자를 순서대로 따라 써요. 바르게 쓰면 먹물 괴물이 사라져요!</p>
-      <div class="row"><button class="main" id="go">${next.name} 연습하기</button><button class="plain" id="open-set">설정</button></div></div>${heroArt()}</header>
-    ${again.length ? `<section class="again"><div class="wrap"><h2>다시 써 볼 글자</h2><span class="big jua">${again.join(' ')}</span><button class="main" id="retry">다시 연습하기</button></div></section>` : ''}
-    <section class="courses"><div class="wrap">${COURSES.map(c => `<div><h2>${c.name}</h2>${c.sets.map(tile).join('')}</div>`).join('')}</div></section>`;
-  on('#go', () => learn(next)); on('#open-set', openSettings);
-  on('#retry', () => learn({ id: 'again', name: '다시 써 볼 글자', items: again }));
-  on('[data-learn]', el => learn(SETS.find(s => s.id === el.dataset.learn)));
-  on('[data-play]', el => play(SETS.find(s => s.id === el.dataset.play)));
+const bar = (title, back = '처음으로') => `<div class="bar"><button class="plain" id="back">${back}</button><h1>${title}</h1></div>`;
+
+function login() {
+  leave(); me = null; write(session, SEAT, null);
+  app.innerHTML = `<div class="wrap hero"><form class="login" autocomplete="off"><h1>차례차례 한글</h1>
+      <div class="seat"><label><input id="grade" inputmode="numeric" maxlength="1" required>학년</label><label><input id="cls" inputmode="numeric" maxlength="2" required>반</label><label><input id="num" inputmode="numeric" maxlength="2" required>번</label></div>
+      <label class="name">이름<input id="who" maxlength="10" required></label>
+      <p class="note" role="alert"></p>
+      <div class="row"><button class="main big">들어가기</button><button type="button" class="plain" id="open-set">설정</button></div></form>${heroArt()}</div>`;
+  on('#open-set', openSettings);
+  const form = app.querySelector('form'), val = id => form.querySelector('#' + id).value.trim();
+  let asked = '';
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const who = { grade: +val('grade'), cls: +val('cls'), num: +val('num'), name: val('who').replace(/\s+/g, ' ') }, note = form.querySelector('.note');
+    if (!(who.grade >= 1 && who.grade <= 6 && who.cls >= 1 && who.num >= 1)) { note.textContent = '학년, 반, 번호를 숫자로 써 주세요.'; return; }
+    if (!who.name) { note.textContent = '이름을 써 주세요.'; return; }
+    const id = seat(who), same = Object.values(store.students).some(s => s.grade === who.grade && s.cls === who.cls && s.num === who.num);
+    if (!store.students[id] && same && asked !== id) { asked = id; note.textContent = '같은 번호에 다른 이름이 있어요. 번호와 이름이 맞으면 한 번 더 눌러 주세요.'; return; }
+    enter(who); menu();
+  });
 }
 
-const STEPS = ['보기', '번호 따라 쓰기', '회색만 보고 쓰기', '혼자 쓰기'];
+function menu() {
+  leave();
+  app.innerHTML = `<div class="wrap page"><div class="bar"><h1>${esc(me.name)}, 안녕!</h1><button class="plain" id="open-set">설정</button><button class="plain" id="out">나가기</button></div>
+    <nav class="menu"><button data-go="learn"><svg viewBox="0 0 200 200" aria-hidden="true"><rect x="22" y="22" width="150" height="156" rx="12" fill="#fffdf6"/><g transform="translate(30 32) scale(1.36)">${glyph('ㄱ').map(s => `<path d="${path(s.pts)}" fill="none" stroke="#dcdce2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</g><path d="M62 69H118" stroke="#20264f" stroke-width="13" stroke-linecap="round"/><g transform="translate(120 66) rotate(-42) scale(.62)">${pencil}</g></svg>학습하기</button>
+    <button data-go="play">${monster(0)}게임하기</button>
+    <button data-go="log"><svg viewBox="0 0 200 200" aria-hidden="true"><rect x="30" y="18" width="140" height="164" rx="12" fill="#fffdf6"/><rect x="50" y="110" width="24" height="48" rx="5" fill="#ffc92e"/><rect x="88" y="82" width="24" height="76" rx="5" fill="#d93a26"/><rect x="126" y="50" width="24" height="108" rx="5" fill="#20264f"/></svg>학습 기록</button></nav></div>`;
+  on('#open-set', openSettings); on('#out', login);
+  on('[data-go]', el => el.dataset.go === 'log' ? log() : courses(el.dataset.go));
+}
+
+const MODE = { learn: '학습하기', play: '게임하기' };
+const finished = items => items.filter(i => me.done[i]).length;
+function courses(mode) {
+  leave(); document.body.className = mode === 'play' ? 'game g0' : '';
+  app.innerHTML = `<div class="wrap page">${bar(MODE[mode])}<nav class="menu">${COURSES.map(c => {
+    const word = { jamo: 'ㄱ', syll: '가', word: '나무' }[c.id];
+    return `<button data-c="${c.id}"><span class="sample">${[...word].map(h => mini(h, '#20264f')).join('')}</span>${c.name}</button>`; }).join('')}</nav></div>`;
+  on('#back', menu); on('[data-c]', el => sets(mode, COURSES.find(c => c.id === el.dataset.c)));
+}
+
+function sets(mode, course) {
+  leave(); document.body.className = mode === 'play' ? 'game g0' : '';
+  app.innerHTML = `<div class="wrap page">${bar(`${MODE[mode]}: ${course.name}`, '뒤로')}<div class="sets">${course.sets.map(s => {
+    const n = finished(s.items);
+    return `<button data-s="${s.id}"><b>${s.name}</b><span class="items">${s.items.join(' ')}</span><span class="count">${n === s.items.length ? '모두 완성' : n ? `${n}개 완성` : '새로 시작'}</span></button>`; }).join('')}</div></div>`;
+  on('#back', () => courses(mode));
+  on('[data-s]', el => { const s = course.sets.find(x => x.id === el.dataset.s); mode === 'play' ? play(s) : learn(s); });
+}
+const courseOf = set => COURSES.find(c => c.sets.some(s => s.id === set.id));
+const up = (mode, set) => { const c = courseOf(set); c ? sets(mode, c) : menu(); };
+
+const WHY = { order: '순서가 바뀌었어요', direction: '방향이 반대였어요', start: '시작하는 곳이 달랐어요', merge: '두 획을 이어 썼어요', split: '한 획을 끊어 썼어요', shape: '회색 글자에서 벗어났어요' };
+function log() {
+  leave();
+  const again = weak(), why = Object.entries(me.why).sort((a, b) => b[1] - a[1]).slice(0, 3), days = Object.entries(me.days).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 5);
+  app.innerHTML = `<div class="wrap page">${bar('학습 기록')}<div class="log">
+    <section><h2>완성한 글자</h2>${COURSES.map(c => { const all = c.sets.flatMap(s => s.items), n = finished(all); return `<div class="meter"><span>${c.name}</span><i><u style="width:${n / all.length * 100}%"></u></i><span>${n}/${all.length}</span></div>`; }).join('')}<p>물리친 먹물 괴물: <b>${me.beaten}마리</b></p></section>
+    <section><h2>다시 써 볼 글자</h2>${again.length ? `<p class="again">${again.join(' ')}</p><button class="main" id="retry">다시 써 보기</button>` : '<p>아직 없어요.</p>'}</section>
+    <section><h2>자주 틀린 까닭</h2>${why.length ? why.map(([t, n]) => `<p class="line"><span>${WHY[t] || ''}</span><b>${n}번</b></p>`).join('') : '<p>아직 없어요.</p>'}</section>
+    <section><h2>공부한 날</h2>${days.length ? days.map(([d, n]) => `<p class="line"><span>${+d.slice(5, 7)}월 ${+d.slice(8)}일</span><b>${n}번 썼어요</b></p>`).join('') : '<p>오늘 처음 시작해요.</p>'}</section></div></div>`;
+  on('#back', menu); on('#retry', () => learn({ id: 'again', name: '다시 써 볼 글자', items: again }));
+}
+
+const STEPS = ['보기', '따라 쓰기', '혼자 쓰기'];
 function learn(set, i = 0, step = 0) {
   leave();
   const word = set.items[i]; let c = 0, missed = 0;
-  app.innerHTML = `<div class="wrap"><div class="bar"><button class="plain" id="back">처음으로</button><h1>${set.name}</h1><button class="plain" id="hear">소리 듣기</button><button class="main" id="to-game">게임하기</button></div>
+  app.innerHTML = `<div class="wrap"><div class="bar"><button class="plain" id="back">뒤로</button><h1>${set.name}</h1><button class="plain" id="hear">소리 듣기</button></div>
     <div class="work"><div class="side">
-      <div class="pick-row">${set.items.map((w, n) => `<button class="pick ${store.done[w] ? 'done' : ''}" data-i="${n}" aria-current="${n === i}">${w}</button>`).join('')}</div>
+      <div class="pick-row">${set.items.map((w, n) => `<button class="pick ${me.done[w] ? 'done' : ''}" data-i="${n}" aria-current="${n === i}">${w}</button>`).join('')}</div>
       <div class="steps">${STEPS.map((s, n) => `<button data-step="${n}" aria-pressed="${n === step}">${s}</button>`).join('')}</div>
       ${PICTURE[word] ? `<div class="picture" aria-hidden="true">${PICTURE[word]}</div>` : ''}
       ${word.length > 1 ? '<div class="cells"></div>' : ''}
       <p class="say"></p>
       <div class="row"><button class="plain" id="redo">다시 하기</button><button class="main" id="next">다음</button></div>
     </div><div class="board-box"></div></div></div>`;
-  on('#back', home); on('#to-game', () => play(set)); on('#hear', () => speak(soundName(word)));
+  on('#back', () => up('learn', set)); on('#hear', () => speak(soundName(word)));
   on('[data-i]', el => learn(set, +el.dataset.i, 0)); on('[data-step]', el => learn(set, i, +el.dataset.step));
   on('#redo', () => learn(set, i, step));
-  const forward = () => step < 3 ? learn(set, i, step + 1) : i + 1 < set.items.length ? learn(set, i + 1, 0) : play(set);
+  const forward = () => step < 2 ? learn(set, i, step + 1) : i + 1 < set.items.length ? learn(set, i + 1, 0) : up('learn', set);
   on('#next', forward);
   const my = turn, box = app.querySelector('.board-box');
   const cells = () => { const el = app.querySelector('.cells'); if (el) el.innerHTML = [...word].map((h, n) => `<span class="cell" aria-current="${n === c}">${mini(h, n < c ? '#20264f' : '#dcdce2')}</span>`).join(''); };
@@ -231,20 +297,19 @@ function learn(set, i = 0, step = 0) {
       tell('이제 따라 써 볼까요?'); return;
     }
     board = makeBoard(box, word[c], {
-      guide: step < 3, marks: step === 1,
-      onMiss: (type, text) => { missed++; tell(text, true); },
+      guide: true, marks: step === 1,
+      onMiss: (type, text) => { missed++; slip(type); tell(text, true); },
       onStroke: (n, all) => { if (n < all) tell('좋아요!', false, false); },
       onDone: () => {
         if (c + 1 < word.length) { later(() => { c++; start(); }, 500); return; }
         c++; cells(); cheer(); speak(soundName(word));
-        if (step >= 2) { store.done[word] = 1; }
-        if (step >= 2) { if (missed) store.miss[word] = (store.miss[word] || 0) + missed; else delete store.miss[word]; save(); }
+        if (step === 2) record(word, missed);
         app.querySelector('.say').textContent = missed ? '끝까지 썼어요!' : '순서대로 잘 썼어요!';
         later(() => app.querySelector('#next')?.focus(), 100);
       }
     });
   }
-  const intro = ['쓰는 순서를 잘 보아요.', '빨간 점에서 시작해 화살표를 따라가요.', '회색 글자를 순서대로 따라 써요.', '회색 글자 없이 써 보아요.'][step];
+  const intro = ['쓰는 순서를 잘 보아요.', '빨간 점에서 시작해 화살표를 따라가요.', '번호 없이 순서대로 써요.'][step];
   if (step === 0) { tell(intro, false, false); speak(soundName(word)); } else tell(intro);
   start();
 }
@@ -253,14 +318,12 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 function play(set) {
   leave();
   let list = shuffle(set.items); while (list.length < 5) list = list.concat(shuffle(set.items)); list = list.slice(0, 5);
-  let at = 0, clean = 0, guide = true; const stumbled = new Set();
+  let at = 0, clean = 0; const stumbled = new Set();
   document.body.className = 'game g0';
-  app.innerHTML = `<div class="wrap"><div class="bar"><button class="plain" id="back">처음으로</button><h1></h1><button class="plain" id="grey" aria-pressed="true">회색 글자 끄기</button></div>
+  app.innerHTML = `<div class="wrap"><div class="bar"><button class="plain" id="back">뒤로</button><h1></h1></div>
     <div class="work"><div class="side"><div class="stage"></div><div class="cells"></div><p class="say"></p></div><div class="board-box"></div></div></div>`;
-  on('#back', home);
+  on('#back', () => up('play', set));
   const my = turn, box = app.querySelector('.board-box'), stage = app.querySelector('.stage');
-  let redraw;
-  on('#grey', el => { guide = !guide; el.textContent = guide ? '회색 글자 끄기' : '회색 글자 켜기'; el.setAttribute('aria-pressed', guide); redraw?.(); });
 
   function round() {
     if (my !== turn) return;
@@ -276,15 +339,15 @@ function play(set) {
       if (my !== turn) return;
       cells(); broken = before; shields(); board?.stop();
       board = makeBoard(box, word[c], {
-        guide, marks: false, patience: 2,
+        guide: true, marks: false, patience: 2,
         onStroke: n => { broken = before + n; shields(); act('hit'); },
-        onMiss: (type, text) => { missed++; act('laugh'); tell(text, true); },
+        onMiss: (type, text) => { missed++; slip(type); act('laugh'); tell(text, true); },
         onDone: () => {
           before += board.count;
           if (c + 1 < word.length) { c++; later(letter, 450); return; }
-          c++; cells(); redraw = null;
-          if (missed) { stumbled.add(word); store.miss[word] = (store.miss[word] || 0) + missed; } else { clean++; delete store.miss[word]; }
-          store.done[word] = 1; save();
+          c++; cells();
+          if (missed) stumbled.add(word); else clean++;
+          me.beaten++; record(word, missed);
           m.classList.remove('hit', 'laugh'); m.classList.add('gone'); cheer();
           tell('괴물이 사라졌어요!', false, false); speak(soundName(word));
           at++; document.body.className = 'game g' + at;
@@ -292,7 +355,6 @@ function play(set) {
         }
       });
     }
-    redraw = letter;
     tell(`${soundName(word)}, 순서대로 써요!`);
     letter();
   }
@@ -304,7 +366,7 @@ function play(set) {
       <p>${clean ? `괴물 5마리 중 ${clean}마리는 한 번도 틀리지 않고 물리쳤어요.` : '끝까지 포기하지 않고 물리쳤어요.'}</p>
       ${again.length ? `<p>다시 써 볼 것: <b class="jua">${again.join(', ')}</b></p>` : ''}
       <div class="row">${again.length ? '<button class="main" id="retry">다시 연습하기</button>' : ''}<button class="${again.length ? 'plain' : 'main'}" id="more">한 번 더 하기</button><button class="plain" id="back">처음으로</button></div></div>`;
-    on('#back', home); on('#more', () => play(set)); on('#retry', () => learn({ ...set, items: again, name: '다시 써 볼 글자' }, 0, 1));
+    on('#back', menu); on('#more', () => play(set)); on('#retry', () => learn({ ...set, items: again, name: '다시 써 볼 글자' }, 0, 1));
     if (here === turn) speak('먹물 괴물을 모두 물리쳤어요!');
   }
   round();
@@ -315,7 +377,7 @@ const dlg = document.getElementById('settings'), wipe = document.getElementById(
 function openSettings() {
   dlg.querySelector(`[value=${store.level}]`).checked = true;
   dlg.querySelector('#opt-voice').checked = store.voice; dlg.querySelector('#opt-sound').checked = store.sound;
-  wipe.textContent = '기록 지우기'; delete wipe.dataset.sure;
+  wipe.textContent = me ? '내 기록 지우기' : '모든 학생 기록 지우기'; delete wipe.dataset.sure;
   dlg.showModal();
 }
 dlg.addEventListener('change', () => {
@@ -324,9 +386,11 @@ dlg.addEventListener('change', () => {
 });
 wipe.addEventListener('click', () => {
   if (!wipe.dataset.sure) { wipe.dataset.sure = 1; wipe.textContent = '한 번 더 누르면 지워져요'; return; }
-  store.done = {}; store.miss = {}; save(); wipe.textContent = '기록을 지웠어요'; delete wipe.dataset.sure; home();
+  if (me) { Object.assign(me, blank({ grade: me.grade, cls: me.cls, num: me.num, name: me.name })); save(); menu(); } else { store.students = {}; write(local, 'charye.v1', null); save(); }
+  wipe.textContent = '기록을 지웠어요'; delete wipe.dataset.sure;
 });
 document.getElementById('set-close').addEventListener('click', () => dlg.close());
 
-home();
+me = store.students[read(session, SEAT)] || null;
+me ? menu() : login();
 }

@@ -13,25 +13,41 @@ button:disabled{opacity:.4;cursor:default}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .wrap{width:min(1180px,100% - 32px);margin-inline:auto}
 
-/* 첫 화면 */
-.hero{display:grid;grid-template-columns:1fr 1.15fr;align-items:end;gap:24px;padding-top:28px}
-.hero h1{font-size:clamp(40px,6vw,64px);line-height:1.05}
-.hero p{margin:12px 0 20px;font-size:20px;max-width:24em}
-.hero-text{padding-bottom:36px}
-.hero svg{display:block;width:100%;height:auto}
 .row{display:flex;flex-wrap:wrap;gap:12px}
-.courses{background:var(--paper);padding:32px 0 48px}
-.courses .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
-.courses h2{font-size:30px;margin-bottom:4px}
-.set{padding:16px 0;border-top:2px solid var(--soft)}
-.set h3{font-size:21px;display:flex;justify-content:space-between;gap:8px}
-.set h3 span{font:15px/1.9 "Gowun Dodum",sans-serif}
-.items{font-size:22px;letter-spacing:.12em;margin:2px 0 10px;overflow-wrap:anywhere}
-.items b{color:var(--good);font-weight:400;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
-.set .row button{flex:1 1 90px}
-.again{background:var(--soft);padding:20px 0}
-.again .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
-.again .big{font-size:28px;letter-spacing:.2em}
+/* 접속 */
+.hero{display:grid;grid-template-columns:1fr 1.15fr;align-items:center;gap:32px;min-height:100vh;min-height:100dvh;padding-block:24px}
+.hero svg{display:block;width:100%;height:auto}
+.login{display:grid;gap:18px}
+.login h1{font-size:clamp(40px,6vw,64px);line-height:1.05;margin-bottom:8px}
+.login label{font:24px "Jua",sans-serif;gap:8px}
+.login input{width:100%;height:60px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);color:var(--ink);font:28px "Jua",sans-serif;text-align:center}
+.seat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.seat label{white-space:nowrap}.name{white-space:nowrap}
+.note{min-height:1.5em;color:#8f1d10;font-weight:bold}
+.big{font-size:26px;padding:12px 36px}
+/* 메뉴 */
+.page{padding-bottom:32px;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.menu{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-content:center}
+.menu button{background:var(--soft);border-radius:26px;padding:24px 16px;font-size:clamp(28px,3.4vw,40px);display:grid;justify-items:center;gap:14px;align-content:center;min-height:min(52vh,400px);box-shadow:0 8px 0 var(--sun-deep)}
+.menu svg{width:min(100%,190px);height:auto}
+.sample{display:flex;gap:6px;justify-content:center;width:100%}
+.sample svg{width:min(48%,130px);background:var(--paper);border-radius:14px}
+.game .menu button,.game .sets button{box-shadow:0 8px 0 rgba(20,24,60,.35)}
+.sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:18px;padding-top:12px}
+.sets button{background:var(--paper);text-align:left;display:grid;gap:6px;padding:20px 22px;box-shadow:0 6px 0 var(--sun-deep);align-content:start}
+.sets b{font-weight:400;font-size:24px}
+.items{font:24px/1.4 "Jua",sans-serif;letter-spacing:.06em;color:#4a5080}
+.count{font:16px "Gowun Dodum",sans-serif}
+/* 학습 기록 */
+.log{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding-top:12px}
+.log section{background:var(--paper);border-radius:22px;padding:22px 26px;display:grid;gap:12px;align-content:start;justify-items:start}
+.log h2{font-size:26px}
+.meter{display:grid;grid-template-columns:4.5em minmax(0,1fr) 3.5em;gap:12px;align-items:center;width:100%;font-family:"Jua",sans-serif}
+.meter i{height:22px;background:var(--soft);border-radius:11px;overflow:hidden}
+.meter u{display:block;height:100%;background:var(--ink)}
+.meter span:last-child{text-align:right}
+.again{font:34px "Jua",sans-serif;letter-spacing:.1em}
+.line{display:flex;justify-content:space-between;gap:12px;width:100%}
 
 /* 쓰기 화면 */
 .bar{display:flex;align-items:center;gap:12px;padding:12px 0;flex-wrap:wrap}
@@ -79,7 +95,7 @@ body.g2 .bar h1,body.g2 .say,body.g3 .bar h1,body.g3 .say,body.g4 .bar h1,body.g
 @keyframes splash{20%{opacity:1;transform:scale(.6)}100%{opacity:0;transform:scale(1.5)}}
 .monster .splash{transform-origin:100px 110px}
 
-.end{min-height:100%;display:grid;align-content:center;justify-items:center;text-align:center;gap:18px;padding:32px 0}
+.end{min-height:100vh;min-height:100dvh;display:grid;align-content:center;justify-items:center;text-align:center;gap:18px;padding:32px 0}
 .end h1{font-size:clamp(36px,6vw,56px)}
 .end svg{width:min(420px,80vw);height:auto}
 .end p{font-size:21px;max-width:28em}
@@ -92,22 +108,24 @@ legend{font:20px "Jua",sans-serif;padding:0 8px 0 0}
 label{display:flex;align-items:center;gap:10px;min-height:44px}
 input{width:24px;height:24px;accent-color:var(--ink)}
 
-@media(max-width:860px){
-  .courses .wrap{grid-template-columns:minmax(0,1fr)}
-}
 @media(max-width:760px),(orientation:portrait){
   .hero{grid-template-columns:minmax(0,1fr);gap:0}
-  .hero-text{padding-bottom:8px}
-  .hero svg{max-width:560px;margin-inline:auto}
+  .hero svg{max-width:460px;margin-inline:auto}
+  .log{grid-template-columns:minmax(0,1fr)}
   .work{grid-template-columns:minmax(0,1fr);gap:12px;justify-items:center}
   .side{width:100%;gap:10px;justify-items:center}
   .board-box{width:min(100%,54vh)}
-  .bar{gap:8px;justify-content:space-between}.bar h1{flex:1 0 100%;order:-1;font-size:22px}
+  .bar{gap:8px}.bar h1{font-size:22px}
   .steps{justify-content:center}.steps button{font-size:17px;padding:8px 12px}
   .end .row{justify-content:center}
   .say{min-height:1.4em;font-size:22px;text-align:center}
   .picture{font-size:40px}
   .cell{width:54px;height:54px}
   .monster{width:min(46vw,22vh)}
+}
+@media(max-width:600px){
+  .menu{grid-template-columns:minmax(0,1fr);gap:16px}
+  .menu button{grid-template-columns:110px minmax(0,1fr);min-height:130px;padding:14px 20px;text-align:left;justify-items:start;align-items:center}
+  .menu svg{width:100px}.sample svg{width:50px}.sample svg:only-child{width:90px}
 }
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important;transition:none!important}}
