@@ -316,7 +316,6 @@ cardDlg.querySelector('#card-name').addEventListener('change', openCard);
 cardDlg.querySelector('#card-close').addEventListener('click', () => cardDlg.close());
 cardDlg.querySelector('#card-save').addEventListener('click', () => {
   if (!cardFile) return;
-  // 내려받은 파일로 열면 blob 주소는 파일 이름이 사라져서 data 주소를 쓴다.
   const a = document.createElement('a'); a.href = cardDlg.querySelector('img').src; a.download = cardFile.name; a.click();
   cardDlg.querySelector('.note').textContent = '저장되지 않으면 그림을 길게 누르거나 오른쪽 단추로 눌러 저장해요.';
 });
